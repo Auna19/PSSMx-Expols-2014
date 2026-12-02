@@ -1,0 +1,229 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Save } from 'lucide-react';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { DEFAULT_SITE_CONTENT } from '@/lib/constants';
+import { useProfile } from '@/components/providers/ProfileProvider';
+
+export default function AdminContentPage() {
+  const { profile } = useProfile();
+  const [content, setContent] = useState(DEFAULT_SITE_CONTENT);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    const load = async () => {
+      const supabase = createClient();
+      const { data } = await supabase.from('site_settings').select('key, value');
+      if (data?.length) {
+        const merged = { ...DEFAULT_SITE_CONTENT };
+        for (const row of data) {
+          if (row.key && row.value) merged[row.key] = { ...merged[row.key], ...row.value };
+        }
+        setContent(merged);
+      }
+    };
+    load();
+  }, []);
+
+  const updateSection = (section, field, value) => {
+    setContent((prev) => ({
+      ...prev,
+      [section]: { ...prev[section], [field]: value },
+    }));
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setSaved(false);
+    const supabase = createClient();
+
+    for (const key of ['general', 'hero', 'about', 'contact', 'footer']) {
+      await supabase.from('site_settings').upsert(
+        {
+          key,
+          value: content[key],
+          updated_by: profile?.id || null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+    }
+
+    setSaving(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-navy-900">Website Content &amp; Settings</h1>
+        <p className="text-xs text-slate-500">
+          Update Landing Page headlines, About Us, Mission &amp; Vision, Contact details, and
+          Registration Mode without touching code.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-6">
+        {/* Registration & General */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">
+            Registration &amp; Association Settings
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                New Member Registration Mode
+              </label>
+              <select
+                value={content.general.registration_mode}
+                onChange={(e) => updateSection('general', 'registration_mode', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
+              >
+                <option value="open">Open Registration (Instant Access)</option>
+                <option value="approval_required">Require Administrator Approval</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Motto</label>
+              <input
+                type="text"
+                value={content.general.motto}
+                onChange={(e) => updateSection('general', 'motto', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Hero Section */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">
+            Landing Page Hero
+          </h2>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Headline</label>
+            <input
+              type="text"
+              value={content.hero.headline}
+              onChange={(e) => updateSection('hero', 'headline', e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Supporting Text</label>
+            <textarea
+              rows={3}
+              value={content.hero.subheadline}
+              onChange={(e) => updateSection('hero', 'subheadline', e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+          </div>
+        </div>
+
+        {/* About Us */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">
+            About Us, Mission &amp; Vision
+          </h2>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Our Story</label>
+            <textarea
+              rows={3}
+              value={content.about.story}
+              onChange={(e) => updateSection('about', 'story', e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Our Mission</label>
+              <textarea
+                rows={3}
+                value={content.about.mission}
+                onChange={(e) => updateSection('about', 'mission', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Our Vision</label>
+              <textarea
+                rows={3}
+                value={content.about.vision}
+                onChange={(e) => updateSection('about', 'vision', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Contact & Bank Details */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-navy-900">
+            Contact &amp; Official Bank Account
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Email</label>
+              <input
+                type="email"
+                value={content.contact.email}
+                onChange={(e) => updateSection('contact', 'email', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Phone</label>
+              <input
+                type="text"
+                value={content.contact.phone}
+                onChange={(e) => updateSection('contact', 'phone', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Bank Name</label>
+              <input
+                type="text"
+                value={content.contact.bank_name}
+                onChange={(e) => updateSection('contact', 'bank_name', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Account Number</label>
+              <input
+                type="text"
+                value={content.contact.account_number}
+                onChange={(e) => updateSection('contact', 'account_number', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          {saved ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" /> Website content saved!
+            </span>
+          ) : (
+            <span />
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-6 py-3 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            <span>{saving ? 'Saving...' : 'Save All Website Content'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

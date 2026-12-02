@@ -1,0 +1,48 @@
+'use client';
+
+import Link from 'next/link';
+import { ShieldAlert } from 'lucide-react';
+import { ProfileProvider, useProfile } from '@/components/providers/ProfileProvider';
+import DashboardShell from '@/components/layout/DashboardShell';
+
+function AdminGuard({ children }) {
+  const { role, loading } = useProfile();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500">
+        Verifying administrator permissions...
+      </div>
+    );
+  }
+
+  if (!['super_admin', 'admin', 'finance_officer'].includes(role)) {
+    return (
+      <div className="mx-auto max-w-md rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
+        <ShieldAlert className="mx-auto h-10 w-10 text-rose-600" />
+        <h2 className="mt-3 text-lg font-bold text-navy-900">Access Restricted</h2>
+        <p className="mt-1 text-xs text-slate-600">
+          You do not have administrator or finance officer permissions to view this area.
+        </p>
+        <Link
+          href="/dashboard"
+          className="mt-5 inline-block rounded-xl bg-navy-900 px-5 py-2.5 text-xs font-semibold text-white"
+        >
+          Return to Member Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  return children;
+}
+
+export default function AdminLayout({ children }) {
+  return (
+    <ProfileProvider>
+      <DashboardShell>
+        <AdminGuard>{children}</AdminGuard>
+      </DashboardShell>
+    </ProfileProvider>
+  );
+}

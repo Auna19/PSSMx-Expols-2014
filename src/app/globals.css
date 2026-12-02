@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #081529;
+  --color-navy-900: #0F2342;
+  --color-navy-800: #16325C;
+  --color-navy-700: #1E4278;
+  --color-navy-600: #2A579A;
+  --color-gold-600: #B88218;
+  --color-gold-500: #D49B28;
+  --color-gold-400: #E5B249;
+  --color-gold-100: #FDF6E3;
+  --color-surface: #F8FAFC;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 180ms;
+  --duration-base: 320ms;
+  --duration-reveal: 560ms;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* ==========================================
+   SHARED MOTION SYSTEM (PSSMx Expols)
+   ========================================== */
+@keyframes motionFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes motionFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motionScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes motionShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.motion-fade-up {
+  animation: motionFadeUp var(--duration-reveal) var(--ease-smooth) both;
+}
+
+.motion-fade-in {
+  animation: motionFadeIn var(--duration-base) var(--ease-smooth) both;
+}
+
+.motion-scale-in {
+  animation: motionScaleIn 260ms var(--ease-out-expo) both;
+}
+
+.motion-delay-1 { animation-delay: 80ms; }
+.motion-delay-2 { animation-delay: 160ms; }
+.motion-delay-3 { animation-delay: 240ms; }
+.motion-delay-4 { animation-delay: 320ms; }
+
+/* Scroll reveal */
+.motion-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    opacity var(--duration-reveal) var(--ease-smooth),
+    transform var(--duration-reveal) var(--ease-smooth);
+  will-change: opacity, transform;
+}
+
+.motion-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Tactile micro-interactions */
+.motion-card {
+  transition:
+    transform var(--duration-base) var(--ease-smooth),
+    box-shadow var(--duration-base) var(--ease-smooth),
+    border-color var(--duration-fast) ease;
+}
+
+.motion-card:hover {
+  transform: translateY(-4px);
+}
+
+.motion-btn {
+  transition:
+    transform var(--duration-fast) var(--ease-smooth),
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+.motion-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Subtle skeleton loader */
+.motion-skeleton {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: motionShimmer 1.6s ease-in-out infinite;
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .motion-fade-up,
+  .motion-fade-in,
+  .motion-scale-in,
+  .motion-skeleton {
+    animation: none !important;
+  }
+
+  .motion-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .motion-card,
+  .motion-btn {
+    transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease !important;
+  }
+
+  .motion-card:hover,
+  .motion-btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

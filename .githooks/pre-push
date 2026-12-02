@@ -1,0 +1,19 @@
+#!/bin/sh
+echo "=========================================="
+echo "PSSMx Expols: Running build & Playwright E2E checks before push..."
+echo "=========================================="
+
+npm run build
+if [ $? -ne 0 ]; then
+  echo "Build failed. Aborting git push."
+  exit 1
+fi
+
+npx playwright test
+if [ $? -ne 0 ]; then
+  echo "Playwright tests failed. Fix the failing tests before pushing to GitHub."
+  exit 1
+fi
+
+echo "All Playwright E2E tests passed! Proceeding with git push."
+exit 0

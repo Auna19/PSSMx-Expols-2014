@@ -1,0 +1,101 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('PSSMx Expols Platform E2E Verification', () => {
+  test('Landing page renders official branding, real photos, about us, and highlights', async ({ page }) => {
+    await page.goto('/');
+
+    // Official logos and title
+    await expect(page).toHaveTitle(/PSSMx Expols/);
+    const logo = page.locator('header img[alt="PSSMx Expols Official Crest"]');
+    await expect(logo).toBeVisible();
+    const logo2 = page.locator('header img[alt="Police Secondary School Minna Crest"]');
+    await expect(logo2).toBeVisible();
+
+    // Hero headline & CTAs
+    await expect(
+      page.getByRole('heading', { name: /One School\. One Set\. A Lifetime of Brotherhood\./i })
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Join the Alumni' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Explore Our Memories' })).toBeVisible();
+
+    // Real school photographs
+    await expect(page.locator('img[src="/images/pss-gate.jpg"]').first()).toBeVisible();
+    await expect(page.locator('img[src="/images/pss-parade.jpg"]').first()).toBeVisible();
+    await expect(page.locator('img[src="/images/pss-class-ss1c.jpg"]').first()).toBeVisible();
+
+    // About Us sections
+    await expect(page.getByRole('heading', { name: /Our Story, Mission & Vision/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Our Mission' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Our Vision' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Our Core Values' })).toBeVisible();
+
+    // Real stats labels
+    await expect(page.getByText('Registered Members', { exact: true })).toBeVisible();
+    await expect(page.getByText('Total Approved Contributions')).toBeVisible();
+    await expect(page.getByText('Years of Friendship')).toBeVisible();
+
+    // Contact & Bank info
+    await expect(page.getByRole('heading', { name: 'Contact the Secretariat' })).toBeVisible();
+    await expect(page.getByText('Official Association Account')).toBeVisible();
+  });
+
+  test('Public gallery category filters and fullscreen lightbox work', async ({ page }) => {
+    await page.goto('/gallery');
+    await expect(page.getByRole('heading', { name: /Memories & Photo Archive/i })).toBeVisible();
+
+    // Filter by School Days
+    await page.getByRole('button', { name: 'School Days' }).click();
+    await expect(page.getByText('Police Secondary School, Minna Main Gate')).toBeVisible();
+
+    // Reset to All Memories and open lightbox
+    await page.getByRole('button', { name: 'All Memories' }).click();
+    await page.getByText('Police Secondary School, Minna Main Gate').click();
+
+    // Lightbox modal visible with counter and close button
+    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+    await expect(page.getByText('1 / 5')).toBeVisible();
+
+    // Next image
+    await page.getByRole('button', { name: 'Next image' }).click();
+    await expect(page.getByText('2 / 5')).toBeVisible();
+
+    // Close lightbox
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: 'Close' })).not.toBeVisible();
+  });
+
+  test('Registration page renders all required alumni fields and locks set to 2014', async ({ page }) => {
+    await page.goto('/register');
+    await expect(page.getByRole('link', { name: 'Back to Home' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Join PSSMx Expols \(2014 Set\)/i })).toBeVisible();
+
+    // Verify Graduation Set is locked to 2014
+    const gradSetInput = page.locator('input[value="2014"][readonly]');
+    await expect(gradSetInput).toBeVisible();
+
+    // Verify key personal & alumni sections
+    await expect(page.getByText('1. Personal Details')).toBeVisible();
+    await expect(page.getByText('2. Alumni & Location Details')).toBeVisible();
+    await expect(page.getByText('3. Account Security')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Complete Registration' })).toBeVisible();
+  });
+
+  test('Login and Forgot Password pages load cleanly', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByRole('link', { name: 'Back to Home' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Welcome Back, Expol/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+
+    await page.goto('/forgot-password');
+    await expect(page.getByRole('heading', { name: 'Reset Your Password' })).toBeVisible();
+  });
+
+  test('Mobile responsiveness check has no horizontal overflow on landing page', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    const overflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    });
+    expect(overflow).toBe(false);
+  });
+});

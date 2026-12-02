@@ -1,0 +1,64 @@
+import { createClient, isSupabaseServerConfigured } from './supabase/server';
+import { DEFAULT_GALLERY_ITEMS, DEFAULT_SITE_CONTENT } from './constants';
+
+export async function getPublicSiteData() {
+  const fallback = {
+    configured: false,
+    content: DEFAULT_SITE_CONTENT,
+    gallery: DEFAULT_GALLERY_ITEMS,
+    stats: {
+      registered_members: 0,
+      total_approved_contributions: 0,
+      community_activities: 0,
+      years_of_friendship: Math.max(1, new Date().getFullYear() - 2014),
+    },
+  };
+
+  if (!isSupabaseServerConfigured()) {
+    return fallback;
+  }
+
+  try {
+    const supabase = await createClient();
+    const [settingsRes, galleryRes, statsRes] = await Promise.all([
+      supabase.from('site_settings').select('key, value'),
+      supabase
+        .from('gallery')
+        .select('id, title, caption, image_url, is_featured, display_order, gallery_categories(name, slug)')
+        .order('display_order', { ascending: true }),
+      supabase.rpc('get_public_stats'),
+    ]);
+
+    const content = { ...DEFAULT_SITE_CONTENT };
+    if (settingsRes.data?.length) {
+      for (const row of settingsRes.data) {
+        if (row.key && row.value) {
+          content[row.key] = { ...content[row.key], ...row.value };
+        }
+      }
+    }
+
+    const gallery = galleryRes.data?.length
+      ? galleryRes.data.map((g) => ({
+          id: g.id,
+          title: g.title,
+          caption: g.caption,
+          image_url: g.image_url,
+          is_featured: g.is_featured,
+          category_name: g.gallery_categories?.name || 'Other Memories',
+          category_slug: g.gallery_categories?.slug || 'other-memories',
+        }))
+      : DEFAULT_GALLERY_ITEMS;
+
+    const stats = statsRes.data || fallback.stats;
+
+    return {
+      configured: true,
+      content,
+      gallery,
+      stats,
+    };
+  } catch {
+    return fallback;
+  }
+}
