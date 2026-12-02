@@ -808,7 +808,7 @@ export default function DataImportMigrationPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold">Phone Column (Optional)</label>
+                  <label className="mb-1 block font-semibold">Phone Column</label>
                   <select
                     value={contribMapping.phone}
                     onChange={(e) => setContribMapping({ ...contribMapping, phone: e.target.value })}

@@ -6,8 +6,10 @@ import Link from 'next/link';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { formatDate, formatNaira } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminMembersPage() {
+  const toast = useToast();
   const [members, setMembers] = useState([]);
   const [rolesMap, setRolesMap] = useState({});
   const [search, setSearch] = useState('');
@@ -35,12 +37,14 @@ export default function AdminMembersPage() {
   const updateStatus = async (memberId, status) => {
     const supabase = createClient();
     await supabase.from('profiles').update({ account_status: status }).eq('id', memberId);
+    toast.success(`Member status updated to ${status}.`);
     await load();
   };
 
   const updateRole = async (memberId, role) => {
     const supabase = createClient();
     await supabase.from('user_roles').upsert({ profile_id: memberId, role }, { onConflict: 'profile_id' });
+    toast.success(`Member role updated to ${role.replace('_', ' ')}.`);
     await load();
   };
 

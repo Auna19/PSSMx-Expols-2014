@@ -8,16 +8,17 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { NIGERIAN_STATES, validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import PasswordInput from '@/components/ui/PasswordInput';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const toast = useToast();
   const [form, setForm] = useState({
     first_name: '',
     middle_name: '',
     last_name: '',
     email: '',
     phone_number: '',
-    alternative_phone: '',
     whatsapp_number: '',
     gender: 'Male',
     date_of_birth: '',
@@ -124,7 +125,7 @@ export default function RegisterPage() {
       }
 
       let avatarUrl = null;
-      if (avatarFile) {
+      if (avatarFile && authData.session) {
         const ext = avatarFile.name.split('.').pop();
         const path = `${userId}/${Date.now()}.${ext}`;
         const { error: uploadErr } = await supabase.storage
@@ -136,66 +137,51 @@ export default function RegisterPage() {
         }
       }
 
-      const { data: profile, error: profErr } = await supabase
-        .from('profiles')
-        .insert({
+      const regRes = await fetch('/api/auth/register-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           user_id: userId,
-          first_name: form.first_name.trim(),
-          middle_name: form.middle_name.trim() || null,
-          last_name: form.last_name.trim(),
-          email: form.email.trim().toLowerCase(),
-          phone_number: form.phone_number.trim(),
-          alternative_phone: form.alternative_phone.trim() || null,
-          whatsapp_number: form.whatsapp_number.trim(),
+          first_name: form.first_name,
+          middle_name: form.middle_name,
+          last_name: form.last_name,
+          email: form.email,
+          phone_number: form.phone_number,
+          whatsapp_number: form.whatsapp_number,
           gender: form.gender,
-          date_of_birth: form.date_of_birth || null,
+          date_of_birth: form.date_of_birth,
           avatar_url: avatarUrl,
-          graduation_set: '2014',
           state_of_origin: form.state_of_origin,
-          lga: form.lga.trim(),
+          lga: form.lga,
           current_state: form.current_state,
-          current_location: form.current_location.trim(),
-          occupation: form.occupation.trim() || null,
-          company: form.company.trim() || null,
-          account_status: requiresApproval ? 'pending' : 'active',
-          is_claimed: true,
-        })
-        .select('id')
-        .single();
+          current_location: form.current_location,
+          occupation: form.occupation,
+          company: form.company,
+        }),
+      });
 
-      if (profErr) {
-        setError(profErr.message);
+      const regJson = await regRes.json();
+      if (!regRes.ok) {
+        setError(regJson.error || 'Could not complete profile creation.');
+        toast.error(regJson.error || 'Could not complete profile creation.');
         setLoading(false);
         return;
       }
 
-      await supabase.from('user_roles').insert({
-        profile_id: profile.id,
-        role: 'member',
-      });
-
-      // Add member to default General Community chat group
-      const { data: defaultGroup } = await supabase
-        .from('chat_groups')
-        .select('id')
-        .eq('is_default', true)
-        .maybeSingle();
-
-      if (defaultGroup) {
-        await supabase.from('chat_group_members').insert({
-          group_id: defaultGroup.id,
-          member_id: profile.id,
-          role: 'member',
-        });
-      }
-
-      if (requiresApproval) {
+      if (regJson.requires_approval) {
         await supabase.auth.signOut();
-        setSuccessMsg(
-          'Registration submitted! An administrator will review and approve your membership shortly.'
-        );
+        const msg =
+          'Sign up submitted! An administrator will review and approve your membership shortly.';
+        setSuccessMsg(msg);
+        toast.success(msg);
+      } else if (!authData.session) {
+        const msg =
+          'Account created! Please check your email inbox to confirm your email address, then sign in.';
+        setSuccessMsg(msg);
+        toast.success('Account created! Check your email to confirm.');
       } else {
         setSuccessMsg('Welcome to PSSMx Expols! Redirecting to your dashboard...');
+        toast.success('Welcome to PSSMx Expols!');
         setTimeout(() => router.push('/dashboard'), 1500);
       }
     } catch (err) {
@@ -292,17 +278,19 @@ export default function RegisterPage() {
                       required
                       value={form.first_name}
                       onChange={(e) => updateField('first_name', e.target.value)}
+                      placeholder="e.g. Ibrahim"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Middle Name (Optional)
+                      Middle Name
                     </label>
                     <input
                       type="text"
                       value={form.middle_name}
                       onChange={(e) => updateField('middle_name', e.target.value)}
+                      placeholder="e.g. Musa"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -315,6 +303,7 @@ export default function RegisterPage() {
                       required
                       value={form.last_name}
                       onChange={(e) => updateField('last_name', e.target.value)}
+                      placeholder="e.g. Bello"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -330,6 +319,7 @@ export default function RegisterPage() {
                       required
                       value={form.email}
                       onChange={(e) => updateField('email', e.target.value)}
+                      placeholder="you@example.com"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -348,25 +338,13 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      WhatsApp Number *
+                      WhatsApp Number
                     </label>
                     <input
                       type="tel"
-                      required
                       value={form.whatsapp_number}
                       onChange={(e) => updateField('whatsapp_number', e.target.value)}
                       placeholder="080..."
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Alternative Phone (Optional)
-                    </label>
-                    <input
-                      type="tel"
-                      value={form.alternative_phone}
-                      onChange={(e) => updateField('alternative_phone', e.target.value)}
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -387,7 +365,7 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Date of Birth (Optional)
+                      Date of Birth
                     </label>
                     <input
                       type="date"
@@ -443,6 +421,7 @@ export default function RegisterPage() {
                       required
                       value={form.lga}
                       onChange={(e) => updateField('lga', e.target.value)}
+                      placeholder="e.g. Chanchaga"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -466,7 +445,7 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Current City or Location (Optional)
+                      Current City or Location
                     </label>
                     <input
                       type="text"
@@ -478,23 +457,25 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Occupation (Optional)
+                      Occupation
                     </label>
                     <input
                       type="text"
                       value={form.occupation}
                       onChange={(e) => updateField('occupation', e.target.value)}
+                      placeholder="e.g. Civil Engineer, Doctor"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Company or Organisation (Optional)
+                      Company or Organisation
                     </label>
                     <input
                       type="text"
                       value={form.company}
                       onChange={(e) => updateField('company', e.target.value)}
+                      placeholder="e.g. Federal Ministry of Works"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -526,6 +507,7 @@ export default function RegisterPage() {
                       required
                       value={form.confirm_password}
                       onChange={(e) => updateField('confirm_password', e.target.value)}
+                      placeholder="Re-enter your password"
                     />
                   </div>
                 </div>
@@ -534,9 +516,9 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-navy-900 py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-navy-800 disabled:opacity-60"
+                className="motion-btn w-full rounded-xl bg-navy-900 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-navy-800 disabled:opacity-60"
               >
-                {loading ? 'Creating Alumni Account...' : 'Complete Registration'}
+                {loading ? 'Creating Account...' : 'Sign Up'}
               </button>
             </form>
           )}

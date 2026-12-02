@@ -6,9 +6,11 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { DOCUMENT_CATEGORIES } from '@/lib/constants';
 import { formatDate } from '@/lib/formatters';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function DocumentsPage() {
   const { profile, role } = useProfile();
+  const toast = useToast();
   const isAdmin = ['super_admin', 'admin'].includes(role);
   const [docs, setDocs] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -53,6 +55,7 @@ export default function DocumentsPage() {
         uploaded_by: profile.id,
       });
       await loadDocs();
+      toast.success('Document shared successfully.');
       setModalOpen(false);
       setTitle('');
       setDescription('');
@@ -72,6 +75,7 @@ export default function DocumentsPage() {
   const handleDelete = async (id) => {
     const supabase = createClient();
     await supabase.from('documents').delete().eq('id', id);
+    toast.info('Document removed.');
     await loadDocs();
   };
 
@@ -123,7 +127,7 @@ export default function DocumentsPage() {
           {filtered.map((doc) => (
             <div
               key={doc.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="motion-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-gold-400/60 hover:shadow-md"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">

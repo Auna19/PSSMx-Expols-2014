@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import BackButton from '@/components/ui/BackButton';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -36,6 +37,9 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen flex flex-col justify-center bg-surface px-4 py-12">
       <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4">
+          <BackButton href="/login" label="Back to Login" />
+        </div>
         <h1 className="text-xl font-bold text-navy-900">Reset Your Password</h1>
         <p className="mt-1 text-xs text-slate-500">
           Enter your registered email address and we will send you a password recovery link.

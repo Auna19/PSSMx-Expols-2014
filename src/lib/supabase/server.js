@@ -1,18 +1,24 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
-export function isSupabaseServerConfigured() {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
-      !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('your-project-id')
+function getSupabaseKey() {
+  return (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ''
   );
+}
+
+export function isSupabaseServerConfigured() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  const key = getSupabaseKey();
+  return Boolean(url && key && !url.includes('your-project-id'));
 }
 
 export async function createClient() {
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
+  const key = getSupabaseKey() || 'placeholder-key';
 
   return createServerClient(url, key, {
     cookies: {

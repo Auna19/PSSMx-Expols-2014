@@ -6,6 +6,7 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { EXPENSE_CATEGORIES, validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
+import { useToast } from '@/components/ui/ToastProvider';
 import {
   exportToCSV,
   exportToExcel,
@@ -16,6 +17,7 @@ import {
 
 export default function AdminExpensesPage() {
   const { profile } = useProfile();
+  const toast = useToast();
   const [expenses, setExpenses] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [startDate, setStartDate] = useState('');
@@ -114,6 +116,7 @@ export default function AdminExpensesPage() {
 
     setSaving(false);
     setModalOpen(false);
+    toast.success('Expense recorded in financial ledger.');
     setForm({
       title: '',
       category: EXPENSE_CATEGORIES[0],
@@ -349,7 +352,7 @@ export default function AdminExpensesPage() {
               </div>
               <div>
                 <div className="mb-1.5 flex items-center gap-2">
-                  <label className="block text-xs font-semibold text-slate-700">Supporting Receipt (Optional)</label>
+                  <label className="block text-xs font-semibold text-slate-700">Supporting Receipt</label>
                   <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted formats: Image or PDF." />
                 </div>
                 <input

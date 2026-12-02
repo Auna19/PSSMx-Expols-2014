@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Search, ShieldCheck } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
+import BackButton from '@/components/ui/BackButton';
 
 export default function ClaimAccountPage() {
   const router = useRouter();
@@ -105,6 +106,9 @@ export default function ClaimAccountPage() {
   return (
     <div className="min-h-screen flex flex-col justify-center bg-surface px-4 py-12">
       <div className="mx-auto w-full max-w-lg">
+        <div className="mb-4">
+          <BackButton href="/admin/members" label="Back to Member Management" />
+        </div>
         <Link href="/" className="mb-6 flex flex-col items-center text-center">
           <img
             src="/images/logo-expols.png"
@@ -200,6 +204,7 @@ export default function ClaimAccountPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
                   />
                 </div>
                 <div>
@@ -210,6 +215,7 @@ export default function ClaimAccountPage() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
                   />
                 </div>
               </div>

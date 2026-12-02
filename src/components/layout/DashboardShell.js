@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
+import BackButton from '@/components/ui/BackButton';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const MEMBER_NAV = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -56,9 +58,11 @@ export default function DashboardShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, role, loading } = useProfile();
+  const toast = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const isAdminArea = pathname.startsWith('/admin');
   const canAccessAdmin = ['super_admin', 'admin', 'finance_officer'].includes(role);
@@ -91,6 +95,7 @@ export default function DashboardShell({ children }) {
         },
         (payload) => {
           setNotifications((prev) => [payload.new, ...prev.slice(0, 11)]);
+          toast.info(payload.new.message, payload.new.title);
         }
       )
       .subscribe();
@@ -118,6 +123,8 @@ export default function DashboardShell({ children }) {
       const supabase = createClient();
       await supabase.auth.signOut();
     }
+    setLogoutConfirmOpen(false);
+    toast.info('You have been logged out.');
     router.push('/login');
   };
 
@@ -211,7 +218,7 @@ export default function DashboardShell({ children }) {
       <div className="border-t border-navy-800 p-3">
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-950/50 hover:text-rose-200"
         >
           <LogOut className="h-4 w-4" />
@@ -343,8 +350,71 @@ export default function DashboardShell({ children }) {
           </div>
         </header>
 
-        <main className="motion-fade-in flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="motion-fade-in flex-1 p-4 sm:p-6 lg:p-8">
+          {pathname !== '/dashboard' && (
+            <div className="mb-4">
+              <BackButton
+                href={
+                  pathname === '/admin'
+                    ? '/dashboard'
+                    : pathname.startsWith('/admin/')
+                      ? '/admin'
+                      : '/dashboard'
+                }
+                label={
+                  pathname === '/admin'
+                    ? 'Back to Member Dashboard'
+                    : pathname.startsWith('/admin/')
+                      ? 'Back to Admin Overview'
+                      : 'Back to Overview'
+                }
+              />
+            </div>
+          )}
+          {children}
+        </main>
       </div>
+
+      {/* Logout Confirmation Modal */}
+      {logoutConfirmOpen && (
+        <div
+          onClick={() => setLogoutConfirmOpen(false)}
+          className="motion-fade-in fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="motion-scale-in w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl bg-rose-50 p-2.5 text-rose-600">
+                <LogOut className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-navy-900">Confirm Logout</h3>
+                <p className="text-xs text-slate-500">
+                  Are you sure you want to log out of your PSSMx Expols session?
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="motion-btn rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="motion-btn rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+              >
+                Yes, Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

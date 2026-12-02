@@ -5,9 +5,11 @@ import { CheckCircle2, Save } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { DEFAULT_SITE_CONTENT } from '@/lib/constants';
 import { useProfile } from '@/components/providers/ProfileProvider';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminContentPage() {
   const { profile } = useProfile();
+  const toast = useToast();
   const [content, setContent] = useState(DEFAULT_SITE_CONTENT);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -55,6 +57,7 @@ export default function AdminContentPage() {
 
     setSaving(false);
     setSaved(true);
+    toast.success('Website content & settings saved.');
     setTimeout(() => setSaved(false), 3000);
   };
 

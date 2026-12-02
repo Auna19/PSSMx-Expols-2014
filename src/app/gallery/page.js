@@ -1,6 +1,7 @@
 import PublicNav from '@/components/public/PublicNav';
 import PublicFooter from '@/components/public/PublicFooter';
 import GallerySection from '@/components/public/GallerySection';
+import BackButton from '@/components/ui/BackButton';
 import { getPublicSiteData } from '@/lib/site-data';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,9 @@ export default async function PublicGalleryPage() {
       <PublicNav active="gallery" />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="mb-6">
+          <BackButton href="/" label="Back to Home" />
+        </div>
         <div className="mb-10 text-center">
           <span className="text-xs font-bold uppercase tracking-wider text-gold-600">
             Police Secondary School, Minna • 2014 Set

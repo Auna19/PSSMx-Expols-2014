@@ -120,14 +120,14 @@ export default function AlumniDirectoryPage() {
               <div
                 key={m.id}
                 onClick={() => setSelectedMember(m)}
-                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className="motion-card group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-gold-400/60 hover:shadow-md"
               >
                 <div className="flex items-center gap-3.5">
                   {m.avatar_url ? (
                     <img
                       src={m.avatar_url}
                       alt={m.first_name}
-                      className="h-14 w-14 rounded-full object-cover ring-2 ring-slate-100"
+                      className="h-14 w-14 rounded-full object-cover ring-2 ring-slate-100 transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
                     <div className="flex h-14 w-14 items-center justify-center rounded-full bg-navy-900 text-lg font-bold text-white">

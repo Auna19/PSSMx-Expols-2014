@@ -6,15 +6,16 @@ import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { NIGERIAN_STATES, validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function MyProfilePage() {
   const { profile, refreshProfile } = useProfile();
+  const toast = useToast();
   const [form, setForm] = useState({
     first_name: '',
     middle_name: '',
     last_name: '',
     phone_number: '',
-    alternative_phone: '',
     whatsapp_number: '',
     state_of_origin: '',
     lga: '',
@@ -35,7 +36,6 @@ export default function MyProfilePage() {
         middle_name: profile.middle_name || '',
         last_name: profile.last_name || '',
         phone_number: profile.phone_number || '',
-        alternative_phone: profile.alternative_phone || '',
         whatsapp_number: profile.whatsapp_number || '',
         state_of_origin: profile.state_of_origin || '',
         lga: profile.lga || '',
@@ -66,6 +66,7 @@ export default function MyProfilePage() {
       const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
       await supabase.from('profiles').update({ avatar_url: pub.publicUrl }).eq('id', profile.id);
       await refreshProfile();
+      toast.success('Profile photo updated.');
     }
   };
 
@@ -85,6 +86,7 @@ export default function MyProfilePage() {
     await refreshProfile();
     setSaving(false);
     setSaved(true);
+    toast.success('Profile details saved.');
     setTimeout(() => setSaved(false), 3000);
   };
 
@@ -138,6 +140,7 @@ export default function MyProfilePage() {
                 required
                 value={form.first_name}
                 onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                placeholder="First name"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -147,6 +150,7 @@ export default function MyProfilePage() {
                 type="text"
                 value={form.middle_name}
                 onChange={(e) => setForm({ ...form, middle_name: e.target.value })}
+                placeholder="Middle name"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -157,18 +161,20 @@ export default function MyProfilePage() {
                 required
                 value={form.last_name}
                 onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                placeholder="Last name"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">Phone Number</label>
               <input
                 type="tel"
                 value={form.phone_number}
                 onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
+                placeholder="080..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -178,15 +184,7 @@ export default function MyProfilePage() {
                 type="tel"
                 value={form.whatsapp_number}
                 onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Alternative Phone</label>
-              <input
-                type="tel"
-                value={form.alternative_phone}
-                onChange={(e) => setForm({ ...form, alternative_phone: e.target.value })}
+                placeholder="080..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -212,6 +210,7 @@ export default function MyProfilePage() {
                 type="text"
                 value={form.lga}
                 onChange={(e) => setForm({ ...form, lga: e.target.value })}
+                placeholder="e.g. Chanchaga"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -234,6 +233,7 @@ export default function MyProfilePage() {
                 type="text"
                 value={form.current_location}
                 onChange={(e) => setForm({ ...form, current_location: e.target.value })}
+                placeholder="e.g. Minna, Maitama, Ikeja"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -243,6 +243,7 @@ export default function MyProfilePage() {
                 type="text"
                 value={form.occupation}
                 onChange={(e) => setForm({ ...form, occupation: e.target.value })}
+                placeholder="e.g. Civil Engineer"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -252,6 +253,7 @@ export default function MyProfilePage() {
                 type="text"
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
+                placeholder="Company or organisation"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>

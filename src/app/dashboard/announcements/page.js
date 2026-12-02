@@ -6,9 +6,11 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { formatDateTime } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AnnouncementsPage() {
   const { profile, role } = useProfile();
+  const toast = useToast();
   const isAdmin = ['super_admin', 'admin'].includes(role);
   const [items, setItems] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -45,12 +47,14 @@ export default function AnnouncementsPage() {
     setTitle('');
     setContent('');
     setModalOpen(false);
+    toast.success('Announcement published.');
     await load();
   };
 
   const handleDelete = async (id) => {
     const supabase = createClient();
     await supabase.from('announcements').delete().eq('id', id);
+    toast.info('Announcement deleted.');
     await load();
   };
 
@@ -84,8 +88,8 @@ export default function AnnouncementsPage() {
           {items.map((ann) => (
             <div
               key={ann.id}
-              className={`rounded-2xl border bg-white p-6 shadow-sm ${
-                ann.is_pinned ? 'border-gold-400 ring-1 ring-gold-400/30' : 'border-slate-200'
+              className={`motion-card rounded-2xl border bg-white p-6 shadow-sm hover:shadow-md ${
+                ann.is_pinned ? 'border-gold-400 ring-1 ring-gold-400/30' : 'border-slate-200 hover:border-gold-400/60'
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">

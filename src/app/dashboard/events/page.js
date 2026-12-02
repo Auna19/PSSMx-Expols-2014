@@ -5,9 +5,11 @@ import { Calendar, MapPin, Plus, Video, X } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { formatDateTime } from '@/lib/formatters';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function EventsPage() {
   const { profile, role } = useProfile();
+  const toast = useToast();
   const isAdmin = ['super_admin', 'admin'].includes(role);
   const [events, setEvents] = useState([]);
   const [myRsvps, setMyRsvps] = useState({});
@@ -49,6 +51,7 @@ export default function EventsPage() {
       { event_id: eventId, member_id: profile.id, status },
       { onConflict: 'event_id,member_id' }
     );
+    toast.success('RSVP updated.');
     await load();
   };
 
@@ -69,6 +72,7 @@ export default function EventsPage() {
     setDescription('');
     setEventDate('');
     setLocation('');
+    toast.success('Event created.');
     await load();
   };
 
@@ -105,7 +109,7 @@ export default function EventsPage() {
             return (
               <div
                 key={ev.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                className="motion-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:border-gold-400/60 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">

@@ -83,14 +83,14 @@ export default function AdminOverviewPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/payments"
-            className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+            className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
           >
             <CheckSquare className="h-4 w-4" />
             <span>Verify Payments ({stats.pendingSubmissions})</span>
           </Link>
           <Link
             href="/admin/import"
-            className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
+            className="motion-btn inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
           >
             <DatabaseBackup className="h-4 w-4" />
             <span>Data Import &amp; Migration</span>
@@ -102,7 +102,10 @@ export default function AdminOverviewPage() {
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div
+              key={c.label}
+              className="motion-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-gold-400/60 hover:shadow-md"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{c.label}</span>
                 <Icon className="h-4 w-4 text-navy-900" />

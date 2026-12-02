@@ -5,9 +5,11 @@ import { Bell, CheckCircle2, Lock, Shield } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import PasswordInput from '@/components/ui/PasswordInput';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function SettingsPage() {
   const { profile, refreshProfile } = useProfile();
+  const toast = useToast();
   const [privacy, setPrivacy] = useState({
     show_email: false,
     show_phone: true,
@@ -44,6 +46,7 @@ export default function SettingsPage() {
       .eq('id', profile.id);
     await refreshProfile();
     setMsg('Privacy and notification preferences saved.');
+    toast.success('Privacy and notification preferences saved.');
   };
 
   const handlePasswordChange = async (e) => {
@@ -66,6 +69,7 @@ export default function SettingsPage() {
       setNewPassword('');
       setConfirmPassword('');
       setMsg('Password updated successfully.');
+      toast.success('Password updated successfully.');
     }
   };
 
@@ -163,6 +167,7 @@ export default function SettingsPage() {
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 6 characters"
             />
           </div>
           <div>
@@ -171,6 +176,7 @@ export default function SettingsPage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
             />
           </div>
           <div className="sm:col-span-2">

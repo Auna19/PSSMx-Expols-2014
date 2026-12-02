@@ -86,7 +86,7 @@ export default function MemberFinancialsPage() {
 
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-2xl bg-navy-900 p-6 text-white shadow-sm">
+        <div className="motion-card rounded-2xl bg-navy-900 p-6 text-white shadow-sm hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-300">Current Available Balance</span>
             <Wallet className="h-5 w-5 text-gold-400" />
@@ -99,7 +99,7 @@ export default function MemberFinancialsPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="motion-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:border-gold-400/60 hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total Approved Income</span>
             <ArrowDownLeft className="h-5 w-5 text-emerald-600" />
@@ -112,7 +112,7 @@ export default function MemberFinancialsPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="motion-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:border-gold-400/60 hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total Expenses</span>
             <ArrowUpRight className="h-5 w-5 text-rose-600" />

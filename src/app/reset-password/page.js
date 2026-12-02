@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
+import BackButton from '@/components/ui/BackButton';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -42,6 +43,9 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen flex flex-col justify-center bg-surface px-4 py-12">
       <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4">
+          <BackButton href="/login" label="Back to Login" />
+        </div>
         <h1 className="text-xl font-bold text-navy-900">Set New Password</h1>
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
@@ -71,6 +75,7 @@ export default function ResetPasswordPage() {
                 required
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
+                placeholder="Re-enter new password"
               />
             </div>
             <button

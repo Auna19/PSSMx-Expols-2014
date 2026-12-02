@@ -5,8 +5,10 @@ import { CheckCircle2, Eye, FileText, X, XCircle } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { formatDate, formatNaira } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminPaymentsPage() {
+  const toast = useToast();
   const [submissions, setSubmissions] = useState([]);
   const [filter, setFilter] = useState('pending');
   const [selected, setSelected] = useState(null);
@@ -58,7 +60,9 @@ export default function AdminPaymentsPage() {
     setProcessing(false);
     if (error) {
       setFeedback(`Error: ${error.message}`);
+      toast.error(error.message, 'Approval Failed');
     } else {
+      toast.success('Payment approved and contribution months cleared.');
       setSelected(null);
       await load();
     }
@@ -80,7 +84,9 @@ export default function AdminPaymentsPage() {
     setProcessing(false);
     if (error) {
       setFeedback(`Error: ${error.message}`);
+      toast.error(error.message, 'Action Failed');
     } else {
+      toast.info(requiresResubmission ? 'Returned for resubmission.' : 'Payment rejected.');
       setSelected(null);
       await load();
     }

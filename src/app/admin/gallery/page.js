@@ -6,9 +6,11 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminGalleryPage() {
   const { profile } = useProfile();
+  const toast = useToast();
   const [categories, setCategories] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [selectedCat, setSelectedCat] = useState('');
@@ -65,6 +67,7 @@ export default function AdminGalleryPage() {
     setTitle('');
     setCaption('');
     setUploading(false);
+    toast.success('Photos uploaded to gallery.');
     await load();
   };
 
@@ -77,6 +80,7 @@ export default function AdminGalleryPage() {
   const deletePhoto = async (id) => {
     const supabase = createClient();
     await supabase.from('gallery').delete().eq('id', id);
+    toast.info('Photo removed from gallery.');
     await load();
   };
 
@@ -109,7 +113,7 @@ export default function AdminGalleryPage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Title (Optional)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Title</label>
             <input
               type="text"
               value={title}
@@ -119,7 +123,7 @@ export default function AdminGalleryPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Caption (Optional)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Caption</label>
             <input
               type="text"
               value={caption}
@@ -176,8 +180,14 @@ export default function AdminGalleryPage() {
       {/* Existing Photos */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {photos.map((p) => (
-          <div key={p.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <img src={p.image_url} alt={p.title} className="h-48 w-full object-cover" />
+          <div key={p.id} className="motion-card group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-gold-400/60 hover:shadow-md">
+            <div className="h-48 w-full overflow-hidden bg-slate-100">
+              <img
+                src={p.image_url}
+                alt={p.title}
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+              />
+            </div>
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>

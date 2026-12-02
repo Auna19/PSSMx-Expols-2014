@@ -77,7 +77,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(page.getByText('1. Personal Details')).toBeVisible();
     await expect(page.getByText('2. Alumni & Location Details')).toBeVisible();
     await expect(page.getByText('3. Account Security')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Complete Registration' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign Up' })).toBeVisible();
   });
 
   test('Login and Forgot Password pages load cleanly', async ({ page }) => {

@@ -20,9 +20,11 @@ import {
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { formatDate, formatNaira } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function MyContributionsPage() {
   const { profile } = useProfile();
+  const toast = useToast();
   const [selectedYear, setSelectedYear] = useState(2026);
   const [monthsRecords, setMonthsRecords] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -175,6 +177,7 @@ export default function MyContributionsPage() {
       }
 
       setSuccess('Payment evidence submitted! An administrator will review and verify it.');
+      toast.success('Payment evidence submitted for verification.');
       setSelectedKeys([]);
       setReference('');
       setNote('');
@@ -442,7 +445,7 @@ export default function MyContributionsPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Payment Reference (Optional)
+                    Payment Reference
                   </label>
                   <input
                     type="text"
@@ -488,7 +491,7 @@ export default function MyContributionsPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Additional Note (Optional)
+                  Additional Note
                 </label>
                 <textarea
                   rows={2}

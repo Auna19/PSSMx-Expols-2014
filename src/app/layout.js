@@ -1,4 +1,5 @@
 import './globals.css';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 
 export const metadata = {
   title: 'PSSMx Expols — Police Secondary School Minna (2014 Set)',
@@ -17,7 +18,9 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900 antialiased">{children}</body>
+      <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900 antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }
