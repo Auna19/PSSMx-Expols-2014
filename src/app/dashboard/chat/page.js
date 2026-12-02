@@ -19,9 +19,11 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import { formatDateTime } from '@/lib/formatters';
 import { validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function CommunityChatPage() {
   const { profile, role } = useProfile();
+  const toast = useToast();
   const isAdmin = ['super_admin', 'admin'].includes(role);
 
   const [groups, setGroups] = useState([]);
@@ -221,6 +223,7 @@ export default function CommunityChatPage() {
       .from('messages')
       .update({ is_deleted: true, content: 'This message was removed by moderation.' })
       .eq('id', msgId);
+    toast.info('Message removed.');
   };
 
   const handleCreateGroup = async (e) => {
@@ -241,6 +244,7 @@ export default function CommunityChatPage() {
     if (data) {
       setGroups((prev) => [...prev, data]);
       setActiveGroup(data);
+      toast.success(`Channel "${data.name}" created.`);
     }
     setNewGroupName('');
     setNewGroupDesc('');
@@ -537,6 +541,7 @@ export default function CommunityChatPage() {
                   required
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
+                  placeholder="e.g. Welfare Committee"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -559,6 +564,7 @@ export default function CommunityChatPage() {
                   rows={2}
                   value={newGroupDesc}
                   onChange={(e) => setNewGroupDesc(e.target.value)}
+                  placeholder="Purpose of this channel..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>

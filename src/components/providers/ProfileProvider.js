@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 const ProfileContext = createContext({
@@ -17,47 +17,71 @@ export function ProfileProvider({ children }) {
   const [role, setRole] = useState('member');
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!isSupabaseConfigured()) {
       setLoading(false);
       return;
     }
 
-    const supabase = createClient();
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser();
+    try {
+      const supabase = createClient();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
 
-    setUser(authUser || null);
+      setUser(authUser || null);
 
-    if (authUser) {
-      const { data: prof } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', authUser.id)
-        .maybeSingle();
-
-      setProfile(prof || null);
-
-      if (prof) {
-        const { data: roleRow } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('profile_id', prof.id)
+      if (authUser) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('user_id', authUser.id)
           .maybeSingle();
-        setRole(roleRow?.role || 'member');
-      }
-    } else {
-      setProfile(null);
-      setRole('member');
-    }
 
-    setLoading(false);
-  };
+        if (prof) {
+          setProfile(prof);
+          const { data: roleRow, error: roleErr } = await supabase
+            .from('user_roles')
+            .select('role')
+            .eq('profile_id', prof.id)
+            .maybeSingle();
+          if (!roleErr && roleRow?.role) {
+            setRole(roleRow.role);
+          }
+        }
+      } else {
+        setProfile(null);
+        setRole('member');
+      }
+    } catch {
+      // Keep existing state on transient network errors
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+
+    if (!isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setProfile(null);
+        setRole('member');
+        setLoading(false);
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        load();
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [load]);
 
   return (
     <ProfileContext.Provider value={{ user, profile, role, loading, refreshProfile: load }}>

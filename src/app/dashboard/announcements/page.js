@@ -147,6 +147,7 @@ export default function AnnouncementsPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. 2026 Annual Reunion Notice"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -169,6 +170,7 @@ export default function AnnouncementsPage() {
                   required
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
+                  placeholder="Write the announcement details for all members..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>

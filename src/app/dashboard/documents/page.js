@@ -192,6 +192,7 @@ export default function DocumentsPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Q3 General Meeting Minutes"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -215,6 +216,7 @@ export default function DocumentsPage() {
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Brief summary of the document..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>

@@ -97,6 +97,7 @@ export default function AdminContentPage() {
                 type="text"
                 value={content.general.motto}
                 onChange={(e) => updateSection('general', 'motto', e.target.value)}
+                placeholder="e.g. Courage and Perseverance"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -114,6 +115,7 @@ export default function AdminContentPage() {
               type="text"
               value={content.hero.headline}
               onChange={(e) => updateSection('hero', 'headline', e.target.value)}
+              placeholder="e.g. One School. One Set. A Lifetime of Brotherhood."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
             />
           </div>
@@ -123,6 +125,7 @@ export default function AdminContentPage() {
               rows={3}
               value={content.hero.subheadline}
               onChange={(e) => updateSection('hero', 'subheadline', e.target.value)}
+              placeholder="Enter supporting hero description..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
             />
           </div>
@@ -139,6 +142,7 @@ export default function AdminContentPage() {
               rows={3}
               value={content.about.story}
               onChange={(e) => updateSection('about', 'story', e.target.value)}
+              placeholder="Share the story of the 2014 Set..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
             />
           </div>
@@ -149,6 +153,7 @@ export default function AdminContentPage() {
                 rows={3}
                 value={content.about.mission}
                 onChange={(e) => updateSection('about', 'mission', e.target.value)}
+                placeholder="Enter association mission statement..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -158,6 +163,7 @@ export default function AdminContentPage() {
                 rows={3}
                 value={content.about.vision}
                 onChange={(e) => updateSection('about', 'vision', e.target.value)}
+                placeholder="Enter association vision statement..."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -176,6 +182,7 @@ export default function AdminContentPage() {
                 type="email"
                 value={content.contact.email}
                 onChange={(e) => updateSection('contact', 'email', e.target.value)}
+                placeholder="secretariat@pssmxexpols2014.org"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -185,6 +192,7 @@ export default function AdminContentPage() {
                 type="text"
                 value={content.contact.phone}
                 onChange={(e) => updateSection('contact', 'phone', e.target.value)}
+                placeholder="+234 800 000 2014"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -194,6 +202,7 @@ export default function AdminContentPage() {
                 type="text"
                 value={content.contact.bank_name}
                 onChange={(e) => updateSection('contact', 'bank_name', e.target.value)}
+                placeholder="e.g. First Bank of Nigeria"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
@@ -203,6 +212,7 @@ export default function AdminContentPage() {
                 type="text"
                 value={content.contact.account_number}
                 onChange={(e) => updateSection('contact', 'account_number', e.target.value)}
+                placeholder="10-digit NUBAN account number"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>

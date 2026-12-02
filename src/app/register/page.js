@@ -77,71 +77,10 @@ export default function RegisterPage() {
     try {
       const supabase = createClient();
 
-      // Check if an unclaimed imported record already exists
-      const lookupRes = await fetch('/api/auth/lookup-imported', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: form.email.trim() }),
-      });
-      if (lookupRes.ok) {
-        setError(
-          'An imported alumni record already exists for this email! Please use the Claim Account page so you do not lose your historical contributions.'
-        );
-        setLoading(false);
-        return;
-      }
-
-      // Check registration mode from site_settings
-      const { data: setting } = await supabase
-        .from('site_settings')
-        .select('value')
-        .eq('key', 'general')
-        .maybeSingle();
-
-      const requiresApproval = setting?.value?.registration_mode === 'approval_required';
-
-      const { data: authData, error: signUpErr } = await supabase.auth.signUp({
-        email: form.email.trim(),
-        password: form.password,
-        options: {
-          data: {
-            first_name: form.first_name.trim(),
-            last_name: form.last_name.trim(),
-          },
-        },
-      });
-
-      if (signUpErr) {
-        setError(signUpErr.message);
-        setLoading(false);
-        return;
-      }
-
-      const userId = authData.user?.id;
-      if (!userId) {
-        setError('Could not create user account.');
-        setLoading(false);
-        return;
-      }
-
-      let avatarUrl = null;
-      if (avatarFile && authData.session) {
-        const ext = avatarFile.name.split('.').pop();
-        const path = `${userId}/${Date.now()}.${ext}`;
-        const { error: uploadErr } = await supabase.storage
-          .from('avatars')
-          .upload(path, avatarFile, { upsert: true });
-        if (!uploadErr) {
-          const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
-          avatarUrl = pub?.publicUrl || null;
-        }
-      }
-
-      const regRes = await fetch('/api/auth/register-profile', {
+      const signupRes = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          user_id: userId,
           first_name: form.first_name,
           middle_name: form.middle_name,
           last_name: form.last_name,
@@ -150,39 +89,55 @@ export default function RegisterPage() {
           whatsapp_number: form.whatsapp_number,
           gender: form.gender,
           date_of_birth: form.date_of_birth,
-          avatar_url: avatarUrl,
           state_of_origin: form.state_of_origin,
           lga: form.lga,
           current_state: form.current_state,
           current_location: form.current_location,
           occupation: form.occupation,
           company: form.company,
+          password: form.password,
         }),
       });
 
-      const regJson = await regRes.json();
-      if (!regRes.ok) {
-        setError(regJson.error || 'Could not complete profile creation.');
-        toast.error(regJson.error || 'Could not complete profile creation.');
+      const signupJson = await signupRes.json();
+      if (!signupRes.ok) {
+        setError(signupJson.error || 'Could not complete sign up.');
+        toast.error(signupJson.error || 'Could not complete sign up.');
         setLoading(false);
         return;
       }
 
-      if (regJson.requires_approval) {
-        await supabase.auth.signOut();
+      if (signupJson.requires_approval) {
         const msg =
           'Sign up submitted! An administrator will review and approve your membership shortly.';
         setSuccessMsg(msg);
         toast.success(msg);
-      } else if (!authData.session) {
-        const msg =
-          'Account created! Please check your email inbox to confirm your email address, then sign in.';
-        setSuccessMsg(msg);
-        toast.success('Account created! Check your email to confirm.');
       } else {
+        const { error: loginErr } = await supabase.auth.signInWithPassword({
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+        });
+
+        if (!loginErr && avatarFile && signupJson.user_id) {
+          const ext = avatarFile.name.split('.').pop();
+          const path = `${signupJson.user_id}/${Date.now()}.${ext}`;
+          const { error: uploadErr } = await supabase.storage
+            .from('avatars')
+            .upload(path, avatarFile, { upsert: true });
+          if (!uploadErr) {
+            const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
+            if (pub?.publicUrl) {
+              await supabase
+                .from('profiles')
+                .update({ avatar_url: pub.publicUrl })
+                .eq('id', signupJson.profile_id);
+            }
+          }
+        }
+
         setSuccessMsg('Welcome to PSSMx Expols! Redirecting to your dashboard...');
-        toast.success('Welcome to PSSMx Expols!');
-        setTimeout(() => router.push('/dashboard'), 1500);
+        toast.success('Account created! Welcome to PSSMx Expols.');
+        setTimeout(() => router.push('/dashboard'), 1200);
       }
     } catch (err) {
       setError(err.message || 'Registration failed.');

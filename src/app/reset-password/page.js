@@ -6,9 +6,11 @@ import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
 import BackButton from '@/components/ui/BackButton';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const toast = useToast();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -34,8 +36,10 @@ export default function ResetPasswordPage() {
 
     if (err) {
       setError(err.message);
+      toast.error(err.message);
     } else {
       setDone(true);
+      toast.success('Password updated! Redirecting to login...');
       setTimeout(() => router.push('/login'), 2000);
     }
   };

@@ -141,8 +141,14 @@ export default function AdminExpensesPage() {
       Amount_NGN: Number(t.amount),
     }));
 
-    if (type === 'csv') exportToCSV(rows, 'pssmx-expols-financial-report.csv');
-    if (type === 'xlsx') exportToExcel(rows, 'pssmx-expols-financial-report.xlsx', 'Ledger');
+    if (type === 'csv') {
+      exportToCSV(rows, 'pssmx-expols-financial-report.csv');
+      toast.success('CSV financial report exported.');
+    }
+    if (type === 'xlsx') {
+      exportToExcel(rows, 'pssmx-expols-financial-report.xlsx', 'Ledger');
+      toast.success('Excel financial report exported.');
+    }
     if (type === 'pdf') {
       exportToPDF({
         title: 'Financial Ledger Report',
@@ -158,6 +164,7 @@ export default function AdminExpensesPage() {
         ]),
         filename: 'pssmx-expols-financial-report.pdf',
       });
+      toast.success('PDF financial report exported.');
     }
   };
 
@@ -285,6 +292,7 @@ export default function AdminExpensesPage() {
                   required
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="e.g. Reunion Hall Deposit"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -309,6 +317,7 @@ export default function AdminExpensesPage() {
                     required
                     value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    placeholder="e.g. 15000"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -328,6 +337,7 @@ export default function AdminExpensesPage() {
                     type="text"
                     value={form.payment_method}
                     onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                    placeholder="e.g. Bank Transfer, Cash"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -338,6 +348,7 @@ export default function AdminExpensesPage() {
                   type="text"
                   value={form.vendor}
                   onChange={(e) => setForm({ ...form, vendor: e.target.value })}
+                  placeholder="e.g. Minna Catering Services"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -347,6 +358,7 @@ export default function AdminExpensesPage() {
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Brief expense details..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>

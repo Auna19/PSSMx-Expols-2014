@@ -174,6 +174,7 @@ export default function EventsPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. 2014 Set Annual Reunion"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -193,6 +194,7 @@ export default function EventsPage() {
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g. Abuja Continental Hotel or Zoom"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
@@ -211,6 +213,7 @@ export default function EventsPage() {
                     type="url"
                     value={meetingLink}
                     onChange={(e) => setMeetingLink(e.target.value)}
+                    placeholder="https://meet.google.com/..."
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -221,6 +224,7 @@ export default function EventsPage() {
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Event agenda and details..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>

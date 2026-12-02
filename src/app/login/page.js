@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function LoginPage() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -33,6 +35,7 @@ export default function LoginPage() {
 
       if (signInErr) {
         setError(signInErr.message);
+        toast.error(signInErr.message, 'Sign In Failed');
         setLoading(false);
         return;
       }
@@ -59,6 +62,7 @@ export default function LoginPage() {
         return;
       }
 
+      toast.success('Welcome back! Redirecting to your dashboard...');
       router.push('/dashboard');
       router.refresh();
     } catch (err) {

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import BackButton from '@/components/ui/BackButton';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function ForgotPasswordPage() {
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,8 +31,10 @@ export default function ForgotPasswordPage() {
     setLoading(false);
     if (resetErr) {
       setError(resetErr.message);
+      toast.error(resetErr.message);
     } else {
       setSent(true);
+      toast.success('Password recovery link sent to your email.');
     }
   };
 

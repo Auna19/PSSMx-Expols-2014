@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
-import { ProfileProvider, useProfile } from '@/components/providers/ProfileProvider';
+import { useProfile } from '@/components/providers/ProfileProvider';
 import DashboardShell from '@/components/layout/DashboardShell';
 
 function AdminGuard({ children }) {
@@ -39,10 +39,8 @@ function AdminGuard({ children }) {
 
 export default function AdminLayout({ children }) {
   return (
-    <ProfileProvider>
-      <DashboardShell>
-        <AdminGuard>{children}</AdminGuard>
-      </DashboardShell>
-    </ProfileProvider>
+    <DashboardShell>
+      <AdminGuard>{children}</AdminGuard>
+    </DashboardShell>
   );
 }

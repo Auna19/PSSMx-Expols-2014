@@ -74,6 +74,7 @@ export default function AdminGalleryPage() {
   const toggleFeatured = async (item) => {
     const supabase = createClient();
     await supabase.from('gallery').update({ is_featured: !item.is_featured }).eq('id', item.id);
+    toast.success(!item.is_featured ? 'Photo featured on landing page.' : 'Removed from featured.');
     await load();
   };
 
@@ -128,6 +129,7 @@ export default function AdminGalleryPage() {
               type="text"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
+              placeholder="Short memory caption..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none"
             />
           </div>

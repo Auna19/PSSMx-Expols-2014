@@ -7,9 +7,11 @@ import { AlertCircle, CheckCircle2, Search, ShieldCheck } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
 import BackButton from '@/components/ui/BackButton';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function ClaimAccountPage() {
   const router = useRouter();
+  const toast = useToast();
   const [identifier, setIdentifier] = useState('');
   const [matchedProfile, setMatchedProfile] = useState(null);
   const [email, setEmail] = useState('');
@@ -38,10 +40,13 @@ export default function ClaimAccountPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.profile) {
-        setError(json.error || 'No unclaimed imported record found for that email or phone number.');
+        const msg = json.error || 'No unclaimed imported record found for that email or phone number.';
+        setError(msg);
+        toast.error(msg);
       } else {
         setMatchedProfile(json.profile);
         setEmail(json.profile.email || '');
+        toast.info('Imported profile located. Set a password to claim it.');
       }
     } catch (err) {
       setError(err.message);
@@ -96,6 +101,7 @@ export default function ClaimAccountPage() {
       }
 
       setSuccess(true);
+      toast.success('Account claimed and activated!');
       setTimeout(() => router.push('/dashboard'), 1800);
     } catch (err) {
       setError(err.message);
@@ -191,6 +197,7 @@ export default function ClaimAccountPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
                   className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-navy-700"
                 />
               </div>

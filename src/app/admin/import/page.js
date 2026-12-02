@@ -26,6 +26,7 @@ import {
 import { exportToCSV, exportToExcel, formatDateTime, formatNaira } from '@/lib/formatters';
 import { MONTHLY_DUES_AMOUNT } from '@/lib/constants';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const TABS = [
   { key: 'contributions', label: 'Import Historical Contributions' },
@@ -38,6 +39,7 @@ const TABS = [
 
 export default function DataImportMigrationPage() {
   const { profile } = useProfile();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState('contributions');
   const [existingProfiles, setExistingProfiles] = useState([]);
   const [existingMonths, setExistingMonths] = useState([]);
@@ -408,6 +410,7 @@ export default function DataImportMigrationPage() {
     });
     setContribStep(9);
     setImportingContrib(false);
+    toast.success(`Migration batch ${batchCode} completed (${valid.length} imported).`);
     await loadBaseData();
   };
 
@@ -531,6 +534,7 @@ export default function DataImportMigrationPage() {
     }
 
     setMemResult({ batchCode, imported, updated, skipped });
+    toast.success(`Member import complete (${imported} added, ${updated} updated).`);
     await loadBaseData();
   };
 
@@ -557,6 +561,7 @@ export default function DataImportMigrationPage() {
       created_by: profile?.id,
     });
     setObSaved(true);
+    toast.success('Verified opening balance saved & reconciled.');
     await loadBaseData();
   };
 
@@ -569,6 +574,7 @@ export default function DataImportMigrationPage() {
     }
     const supabase = createClient();
     await supabase.rpc('rollback_migration_batch', { p_batch_id: batchId });
+    toast.info('Migration batch rolled back.');
     await loadBaseData();
   };
 
@@ -653,6 +659,7 @@ export default function DataImportMigrationPage() {
     }
 
     setGenericDone(`Imported ${genericRows.length} records under batch ${batchCode}.`);
+    toast.success(`Imported ${genericRows.length} records (${batchCode}).`);
     setGenericRows([]);
     await loadBaseData();
   };
@@ -1187,6 +1194,7 @@ export default function DataImportMigrationPage() {
                 required
                 value={obAmount}
                 onChange={(e) => setObAmount(e.target.value)}
+                placeholder="e.g. 250000"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>
