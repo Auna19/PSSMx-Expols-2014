@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 export default function AdminPaymentsPage() {
   const toast = useToast();
   const [submissions, setSubmissions] = useState([]);
-  const [filter, setFilter] = useState('pending');
+  const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState(null);
   const [receiptUrl, setReceiptUrl] = useState('');
   const [reason, setReason] = useState('');
@@ -104,7 +104,7 @@ export default function AdminPaymentsPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {['pending', 'approved', 'rejected', 'requires_resubmission', 'all'].map((st) => (
+        {['all', 'pending', 'approved', 'rejected', 'requires_resubmission'].map((st) => (
           <button
             key={st}
             type="button"
