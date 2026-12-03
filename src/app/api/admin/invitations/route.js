@@ -10,6 +10,80 @@ function buildBaseUrl(request) {
   return origin.replace(/\/$/, '');
 }
 
+async function deliverInvitationEmail({
+  admin,
+  email,
+  firstName,
+  lastName,
+  personalMessage,
+  inviteUrl,
+  expiresAt,
+  isReminder = false,
+}) {
+  const subject = isReminder
+    ? 'Reminder: Invitation to Join PSSMx Expols (2014 Set)'
+    : 'You’re Invited to Join PSSMx Expols – 2014 Alumni Community';
+
+  const emailResult = await sendTransactionalEmail({
+    to: email,
+    subject,
+    html: invitationEmail({
+      firstName,
+      inviteUrl,
+      personalMessage,
+      expiresAt,
+    }),
+  });
+
+  if (emailResult.sent) {
+    return { sent: true, via: 'resend' };
+  }
+
+  // Fallback to Supabase Auth Custom SMTP via inviteUserByEmail
+  const inviteOpts = {
+    redirectTo: inviteUrl,
+    data: {
+      first_name: firstName || '',
+      last_name: lastName || '',
+      personal_message: personalMessage || '',
+      invited_to_pssmx: true,
+    },
+  };
+
+  let { error: sbErr } = await admin.auth.admin.inviteUserByEmail(email, inviteOpts);
+
+  // If an unprofiled auth shell already exists (e.g. from a prior invite), refresh it
+  if (sbErr && /already/i.test(sbErr.message || '')) {
+    const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const existingAuth = (listData?.users || []).find(
+      (u) => (u.email || '').toLowerCase() === email.toLowerCase()
+    );
+    if (existingAuth) {
+      const { data: hasProfile } = await admin
+        .from('profiles')
+        .select('id')
+        .eq('user_id', existingAuth.id)
+        .eq('is_deleted', false)
+        .maybeSingle();
+
+      if (!hasProfile) {
+        await admin.auth.admin.deleteUser(existingAuth.id);
+        const retry = await admin.auth.admin.inviteUserByEmail(email, inviteOpts);
+        sbErr = retry.error;
+      }
+    }
+  }
+
+  if (!sbErr) {
+    return { sent: true, via: 'supabase_smtp' };
+  }
+
+  return {
+    sent: false,
+    reason: sbErr.message || emailResult.reason || 'Email delivery failed',
+  };
+}
+
 export async function GET() {
   const actor = await getAuthenticatedActor();
   if (!actor) {
@@ -118,15 +192,15 @@ export async function POST(request) {
     }
 
     const inviteUrl = `${buildBaseUrl(request)}/register?invite=${token}`;
-    const emailResult = await sendTransactionalEmail({
-      to: cleanEmail,
-      subject: 'Invitation to Join PSSMx Expols (2014 Set)',
-      html: invitationEmail({
-        firstName,
-        inviteUrl,
-        personalMessage,
-        expiresAt,
-      }),
+    const emailResult = await deliverInvitationEmail({
+      admin,
+      email: cleanEmail,
+      firstName,
+      lastName,
+      personalMessage,
+      inviteUrl,
+      expiresAt,
+      isReminder: false,
     });
 
     await admin.from('audit_logs').insert({
@@ -230,15 +304,15 @@ export async function PATCH(request) {
     }
 
     const inviteUrl = `${buildBaseUrl(request)}/register?invite=${newToken}`;
-    const emailResult = await sendTransactionalEmail({
-      to: existing.email,
-      subject: 'Reminder: Invitation to Join PSSMx Expols (2014 Set)',
-      html: invitationEmail({
-        firstName: existing.first_name,
-        inviteUrl,
-        personalMessage: existing.personal_message,
-        expiresAt: newExpiresAt,
-      }),
+    const emailResult = await deliverInvitationEmail({
+      admin,
+      email: existing.email,
+      firstName: existing.first_name,
+      lastName: existing.last_name,
+      personalMessage: existing.personal_message,
+      inviteUrl,
+      expiresAt: newExpiresAt,
+      isReminder: true,
     });
 
     await admin.from('audit_logs').insert({

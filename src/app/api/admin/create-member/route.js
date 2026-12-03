@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
 import { accountSetupEmail } from '@/lib/email-templates';
@@ -128,11 +129,21 @@ export async function POST(request) {
     });
 
     const setupUrl = linkData?.properties?.action_link || `${origin}/login`;
-    const emailResult = await sendTransactionalEmail({
+    let emailResult = await sendTransactionalEmail({
       to: cleanEmail,
       subject: 'Your PSSMx Expols Member Account Is Ready',
       html: accountSetupEmail({ firstName, setupUrl }),
     });
+
+    if (!emailResult.sent) {
+      const supabase = await createClient();
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${origin}/auth/callback?next=/dashboard/profile`,
+      });
+      if (!resetErr) {
+        emailResult = { sent: true, via: 'supabase_smtp' };
+      }
+    }
 
     await Promise.all([
       admin.from('account_status_history').insert({

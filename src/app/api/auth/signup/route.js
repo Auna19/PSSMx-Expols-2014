@@ -68,7 +68,8 @@ export async function POST(request) {
       validInvite = invite;
     }
 
-    // Create auth user via Admin API (bypasses Supabase built-in email rate limits)
+    // Create auth user via Admin API (or finalize an unprofiled invite shell created by inviteUserByEmail)
+    let userId = null;
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email: cleanEmail,
       password,
@@ -79,14 +80,37 @@ export async function POST(request) {
       },
     });
 
-    if (createErr || !created?.user) {
-      return NextResponse.json(
-        { error: createErr?.message || 'Could not create user account.' },
-        { status: 400 }
-      );
+    if (createErr) {
+      if (/already/i.test(createErr.message || '')) {
+        const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const existingAuth = (listData?.users || []).find(
+          (u) => (u.email || '').toLowerCase() === cleanEmail
+        );
+        if (existingAuth) {
+          const { error: updAuthErr } = await admin.auth.admin.updateUserById(existingAuth.id, {
+            password,
+            email_confirm: true,
+            user_metadata: {
+              first_name: first_name.trim(),
+              last_name: last_name.trim(),
+            },
+          });
+          if (!updAuthErr) {
+            userId = existingAuth.id;
+          }
+        }
+      }
+      if (!userId) {
+        return NextResponse.json(
+          { error: createErr.message || 'Could not create user account.' },
+          { status: 400 }
+        );
+      }
+    } else if (!created?.user) {
+      return NextResponse.json({ error: 'Could not create user account.' }, { status: 400 });
+    } else {
+      userId = created.user.id;
     }
-
-    const userId = created.user.id;
 
     // Check registration mode from site_settings
     const { data: setting } = await admin
