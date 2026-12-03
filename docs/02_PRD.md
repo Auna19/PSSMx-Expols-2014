@@ -15,11 +15,11 @@ PSSMx Expols is the official digital community, membership management, contribut
 ## 2. User Personas & Roles
 | Role | Key Capabilities |
 | :--- | :--- |
-| **Public Visitor** | View landing page, About Us, public gallery, real-time aggregate highlights, and register or claim an imported account. |
+| **Public Visitor** | View landing page, About Us, public gallery, real-time aggregate highlights, and register (or accept an invitation link). |
 | **Member** | Track monthly contributions (July 2026+), submit multi-month payment receipts, view transparent financial ledger, search Alumni Directory, participate in real-time chat, share/download documents, RSVP to events, manage profile & privacy. |
-| **Finance Officer** | All Member capabilities plus payment verification (approve/reject/request resubmission), expense recording, opening balance management, and CSV/Excel/PDF financial exports. |
-| **Admin** | All Finance Officer capabilities plus member management (approve, suspend, restore), gallery management, website content management, and Data Import & Migration. |
-| **Super Admin** | Full platform access including assigning administrative roles and rolling back migration batches. |
+| **Finance Officer** | All Member capabilities plus payment verification, expense recording, financial reports, and CSV/Excel/PDF exports (plus Opening Balance / Additional Income if explicitly authorised). |
+| **Admin** | Member management (approve, invite, create, suspend, restore within assigned permissions), gallery management, website content management, and authorised financial actions. |
+| **Super Admin** | Full platform access including assigning administrative roles and granular permissions, correcting opening balances, and permanently deleting member accounts (with financial record preservation). |
 
 ---
 
@@ -31,11 +31,12 @@ PSSMx Expols is the official digital community, membership management, contribut
 - Editable Story, Mission, Vision, Values, Hero, Contact, and Footer content via Admin CMS.
 - Interactive gallery with 6 categories (`School Days`, `Class Memories`, `Graduation`, `Alumni Gatherings`, `Reunions`, `Other Memories`) and fullscreen lightbox.
 
-### FR-2: Authentication, Registration & Account Claiming
+### FR-2: Authentication, Registration, Invitations & Admin Account Creation
 - 19-field registration form with `graduation_set` locked to `2014` and optional profile photograph.
 - Configurable registration mode: `open` (instant access) or `approval_required`.
-- Duplicate prevention on email/phone; redirect/prompt to `/claim-account` if an imported unclaimed profile matches.
-- Secure account claiming (`/claim-account`) linking imported historical records to a new login without duplicating member profiles.
+- Single-use expiring member invitations (`/register?invite=TOKEN`) with pre-filled verified email and Resend/Revoke management.
+- Administrator-created member accounts generating a secure password setup link without plaintext passwords.
+- Account suspension (blocks login, preserves data), restoration, and Super Admin-only deletion (revokes auth and anonymises PII while preserving financial history).
 
 ### FR-3: Contribution & Payment Management
 - Fixed monthly due of **₦1,000** starting **July 2026**.
@@ -44,15 +45,14 @@ PSSMx Expols is the official digital community, membership management, contribut
 - Multi-month payment submission (1, 5, 10, 12, or custom outstanding months), blocking already cleared or pending months, with image/PDF receipt upload.
 - Members cannot approve their own payments.
 
-### FR-4: Historical Data Import & Migration Centre
-- Dedicated `/admin/import` module supporting `.xlsx` and `.csv` files with downloadable sample templates.
-- **Member Import:** Preview, validation, duplicate detection (`Skip` or `Update`).
-- **Historical Contribution Import (9-step workflow):** Supports both **Format 1 (Monthly Columns)** and **Format 2 (Transaction Records)**, column mapping, member matching (ID, Email, Phone, manual Name fallback — never auto-merging on similar names), validation, pre-import summary, `included_in_opening_balance` flag, batch ID tracking, downloadable error report, and safe batch rollback.
-- **Opening Balance & Reconciliation:** Record verified opening balance as of an effective date and compare computed ledger balance against supplied bank balance.
+### FR-4: Opening Balance, Financial Adjustments & Detailed Reporting
+- **Opening Balance:** Authorised officers can set the association's starting funds once; Super Admin can record audited corrections.
+- **Add Financial Entry:** Record Additional Funds / Income or Expenses across 8 categories with a confirmation summary step and audit trail.
+- **Financial Reports:** Tabbed reporting under `/admin/expenses` displaying approved member contributions filtered by actual payment date, grouped member summaries, detailed transactions, and multi-sheet Excel, CSV, and print-ready PDF exports.
 
 ### FR-5: Financial Management & Transparency
 - Consistent ledger formula:
-  `Current Balance = Opening Balance + Total Income After Opening Date − Total Expenses After Opening Date`
+  `Current Available Balance = Opening Balance + Approved Contribution Income + Other Recorded Income − Total Recorded Expenses`
 - Rejected/pending submissions do not affect financial balances.
 - All authenticated members can view financial summaries, approved income, and expenses while private payment receipts remain restricted to the uploader and finance/admin roles.
 - Admin exports in CSV, Excel (`.xlsx`), and PDF.

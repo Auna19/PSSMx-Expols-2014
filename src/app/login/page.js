@@ -48,8 +48,12 @@ export default function LoginPage() {
         .maybeSingle();
 
       if (!profile) {
-        // Attempt to auto-claim imported profile by email
-        await supabase.rpc('claim_imported_profile', { p_email: email.trim(), p_phone: null });
+        await supabase.auth.signOut();
+        const msg = 'No active member profile found for this account. Please contact the Secretariat.';
+        setError(msg);
+        toast.error(msg);
+        setLoading(false);
+        return;
       } else if (profile.account_status === 'suspended') {
         await supabase.auth.signOut();
         setError('Your account has been suspended. Please contact the Secretariat.');

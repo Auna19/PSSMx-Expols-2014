@@ -46,13 +46,12 @@ Loaded in `src/app/layout.js`:
 ## 4. Information Architecture & Screen Inventory
 
 ### Public Experience
-- **Landing Page (`/`):** Sticky navbar (`PublicNav`), Hero with school gate & passing-out parade photos, 4 real-time alumni highlight cards, About Us (Story, Mission, Vision, Core Values), Gallery Preview with category filters & fullscreen lightbox (`GallerySection`), Claim Imported Account banner, Contact & Official Bank Account section, and `PublicFooter`.
+- **Landing Page (`/`):** Sticky navbar (`PublicNav`), Hero with school gate & passing-out parade photos, 4 real-time alumni highlight cards, About Us (Story, Mission, Vision, Core Values), Gallery Preview with category filters & fullscreen lightbox (`GallerySection`), Contact & Official Bank Account section, and `PublicFooter`.
 - **Public Gallery (`/gallery`):** Full archive filtered by `School Days`, `Class Memories`, `Graduation`, `Alumni Gatherings`, `Reunions`, and `Other Memories`.
 
 ### Authentication & Onboarding
-- **Login (`/login`):** Email/password authentication with auto-claim check for imported profiles.
-- **Register (`/register`):** 3-section 19-field form (Personal Details, Alumni & Location Details with locked `2014` set, Account Security) + avatar upload.
-- **Claim Account (`/claim-account`):** 2-step lookup by email/phone and password creation to link manually imported records from July 2026+.
+- **Login (`/login`):** Email/password authentication blocking suspended or deleted accounts.
+- **Register (`/register`):** 3-section 19-field form (Personal Details, Alumni & Location Details with locked `2014` set, Account Security) + avatar upload, with optional `?invite=TOKEN` verification and locked invited email.
 - **Password Recovery (`/forgot-password`, `/reset-password`).**
 
 ### Member Portal (`/dashboard/*`)
@@ -66,9 +65,8 @@ Shared `DashboardShell` (`src/components/layout/DashboardShell.js`) with left si
 
 ### Administrator Portal (`/admin/*`)
 Protected by `AdminGuard` (`src/app/admin/layout.js`):
-- `/admin`: 7 executive KPIs + recent Audit Logs.
+- `/admin`: 9 executive KPIs + role-authorized Quick Actions + recent Audit Logs.
 - `/admin/payments`: Verification queue with signed-URL receipt preview, Approve, Reject, and Request Resubmission actions.
-- `/admin/expenses`: Expense recording across 8 categories + CSV/Excel/PDF report exports.
-- `/admin/members`: Member search, status management (activate/suspend), role assignment, and per-member contribution history modal.
-- `/admin/import`: 6-tab Data Import & Migration Centre with 9-step contribution migration wizard.
+- `/admin/expenses`: Tabbed **Expenses** & **Financial Reports** workspace with Opening Balance modal, Add Financial Entry modal (Income/Expense), date-range approved contribution reporting, and CSV/Excel (2-sheet)/PDF exports.
+- `/admin/members`: Member search, **Invite Member** & **Invitations** tab, **Create Member Account**, Suspend/Restore/Super-Admin Delete flows, granular permission toggles, and per-member contribution history modal.
 - `/admin/gallery` & `/admin/content`: Multi-photo album manager and live CMS editor.

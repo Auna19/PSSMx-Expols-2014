@@ -20,6 +20,7 @@ export async function POST(request) {
       occupation,
       company,
       password,
+      invite_token,
     } = body;
 
     if (!first_name || !last_name || !email || !password) {
@@ -29,28 +30,42 @@ export async function POST(request) {
     const cleanEmail = email.trim().toLowerCase();
     const admin = createAdminClient();
 
-    // Check if an unclaimed imported profile already exists for this email
+    // Check if an active profile already exists for this email
     const { data: existingProfile } = await admin
       .from('profiles')
-      .select('id, is_claimed, user_id')
+      .select('id, user_id')
       .ilike('email', cleanEmail)
+      .eq('is_deleted', false)
       .maybeSingle();
-
-    if (existingProfile && !existingProfile.user_id && !existingProfile.is_claimed) {
-      return NextResponse.json(
-        {
-          error:
-            'An imported alumni record already exists for this email. Please contact an administrator to claim your historical account.',
-        },
-        { status: 409 }
-      );
-    }
 
     if (existingProfile) {
       return NextResponse.json(
         { error: 'An account with this email address already exists. Please sign in.' },
         { status: 409 }
       );
+    }
+
+    let validInvite = null;
+    if (invite_token) {
+      const { data: invite } = await admin
+        .from('member_invitations')
+        .select('id, email, status, expires_at')
+        .eq('token', String(invite_token).trim())
+        .maybeSingle();
+
+      if (!invite || invite.status !== 'pending' || new Date(invite.expires_at) < new Date()) {
+        return NextResponse.json(
+          { error: 'This invitation link is invalid or has expired.' },
+          { status: 400 }
+        );
+      }
+      if (invite.email.toLowerCase() !== cleanEmail) {
+        return NextResponse.json(
+          { error: 'Registration email must match the invited email address.' },
+          { status: 400 }
+        );
+      }
+      validInvite = invite;
     }
 
     // Create auth user via Admin API (bypasses Supabase built-in email rate limits)
@@ -116,6 +131,17 @@ export async function POST(request) {
       { profile_id: profile.id, role: 'member' },
       { onConflict: 'profile_id' }
     );
+
+    if (validInvite) {
+      await admin
+        .from('member_invitations')
+        .update({
+          status: 'accepted',
+          accepted_at: new Date().toISOString(),
+          accepted_profile_id: profile.id,
+        })
+        .eq('id', validInvite.id);
+    }
 
     const { data: defaultGroup } = await admin
       .from('chat_groups')

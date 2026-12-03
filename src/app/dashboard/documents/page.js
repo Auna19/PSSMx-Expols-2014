@@ -7,6 +7,7 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import { DOCUMENT_CATEGORIES } from '@/lib/constants';
 import { formatDate } from '@/lib/formatters';
 import { useToast } from '@/components/ui/ToastProvider';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function DocumentsPage() {
   const { profile, role } = useProfile();
@@ -20,6 +21,7 @@ export default function DocumentsPage() {
   const [description, setDescription] = useState('');
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const loadDocs = async () => {
     if (!isSupabaseConfigured()) return;
@@ -68,13 +70,18 @@ export default function DocumentsPage() {
     const supabase = createClient();
     const { data } = await supabase.storage.from('documents').createSignedUrl(doc.file_url, 60);
     if (data?.signedUrl) {
+      toast.info(`Opening ${doc.file_name} for download...`);
       window.open(data.signedUrl, '_blank');
+    } else {
+      toast.error('Could not generate download link.');
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
     const supabase = createClient();
-    await supabase.from('documents').delete().eq('id', id);
+    await supabase.from('documents').delete().eq('id', deleteTarget.id);
+    setDeleteTarget(null);
     toast.info('Document removed.');
     await loadDocs();
   };
@@ -137,7 +144,7 @@ export default function DocumentsPage() {
                   {(isAdmin || doc.uploaded_by === profile?.id) && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(doc.id)}
+                      onClick={() => setDeleteTarget(doc)}
                       className="text-slate-400 hover:text-rose-600"
                       title="Delete Document"
                     >
@@ -241,6 +248,13 @@ export default function DocumentsPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Document?"
+        message={`Are you sure you want to delete "${deleteTarget?.title || 'this document'}"?`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   Bell,
   Calendar,
   CheckSquare,
-  DatabaseBackup,
   FileText,
   Globe,
   Image as ImageIcon,
@@ -49,7 +48,6 @@ const ADMIN_NAV = [
   { href: '/admin/payments', label: 'Payment Verification', icon: CheckSquare, roles: ['super_admin', 'admin', 'finance_officer'] },
   { href: '/admin/expenses', label: 'Expenses & Reports', icon: Receipt, roles: ['super_admin', 'admin', 'finance_officer'] },
   { href: '/admin/members', label: 'Member Management', icon: Users, roles: ['super_admin', 'admin'] },
-  { href: '/admin/import', label: 'Data Import & Migration', icon: DatabaseBackup, roles: ['super_admin', 'admin'] },
   { href: '/admin/gallery', label: 'Gallery Management', icon: ImageIcon, roles: ['super_admin', 'admin'] },
   { href: '/admin/content', label: 'Website Content', icon: Globe, roles: ['super_admin', 'admin'] },
 ];

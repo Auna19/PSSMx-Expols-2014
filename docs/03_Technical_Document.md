@@ -22,25 +22,28 @@ PSSMx Expols is a full-stack web application built with **Next.js 15 (JavaScript
 | `002_rls_and_functions.sql` | Enables RLS, defines role policies, and creates atomic RPCs (`get_public_stats`, `get_financial_summary`, `approve_payment_submission`, `reject_payment_submission`, `claim_imported_profile`, `rollback_migration_batch`). |
 | `003_storage_and_realtime.sql` | Provisions buckets (`avatars`, `gallery`, `receipts`, `documents`, `chat-attachments`), storage RLS, and enables Realtime on `messages`, `notifications`, `chat_groups`. |
 | `004_seed_initial_data.sql` | Seeds default `site_settings`, 6 `gallery_categories`, 5 authentic `gallery` photos, and 4 default `chat_groups`. |
+| `005_simplification_and_invitations.sql` | Removes obsolete migration tables/functions, adds `user_roles.permissions`, `profiles` lifecycle columns, `member_invitations`, `financial_adjustments`, `account_status_history`, and updates `get_financial_summary()`. |
 
 ### Key Architectural Guarantees
-1. **Unclaimed Imported Profiles:** `profiles.user_id` is nullable (`ON DELETE SET NULL`) so historical members can be imported before they register, then linked via `claim_imported_profile()`.
-2. **Double-Count Prevention:** `financial_transactions.included_in_opening_balance` (boolean) ensures historical contributions already reflected in `opening_balances` are excluded from `get_financial_summary()` cash balance calculations.
+1. **Backend Permission Enforcement:** Server routes validate session, active profile status, role, and `user_roles.permissions` via `src/lib/auth-server.js`.
+2. **Financial Integrity:** `get_financial_summary()` computes `Opening Balance + Approved Contributions + Other Income − Total Expenses` without double-counting.
 3. **Self-Approval Prevention:** `approve_payment_submission()` explicitly rejects any attempt where `v_sub.member_id = v_admin_id`.
-4. **Atomic Rollback:** `rollback_migration_batch(p_batch_id)` removes dependent `financial_transactions`, `contribution_months`, `contributions`, `expenses`, and unclaimed `profiles` tied to that batch and logs the rollback in `audit_logs`.
+4. **PII Anonymisation on Deletion:** Deleting a member revokes auth access and anonymises PII while keeping financial and contribution records intact.
 
 ---
 
 ## 3. Project Structure
 ```text
 ├── public/images/                  # Official crest & school photographs
-├── supabase/migrations/            # 001..004 SQL migrations
+├── supabase/migrations/            # 001..005 SQL migrations
 ├── src/
 │   ├── middleware.js               # Session refresh & route protection
 │   ├── lib/
+│   │   ├── auth-server.js          # Server-side role & permission checks
 │   │   ├── constants.js            # Dues constants, Nigerian states, defaults
+│   │   ├── email-templates.js      # Branded HTML email templates
 │   │   ├── formatters.js           # Naira, date, CSV/Excel/PDF exports
-│   │   ├── migration-helpers.js    # XLSX/CSV parser, templates, matchers
+│   │   ├── mailer.js               # Transactional email sender
 │   │   ├── site-data.js            # Server-side public CMS/gallery loader
 │   │   └── supabase/               # client.js, server.js, admin.js
 │   ├── components/

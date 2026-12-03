@@ -15,10 +15,11 @@ Verify that the PSSMx Expols platform compiles cleanly as a production Next.js a
     - Landing page branding, real photography, About Us, stats, and contact info.
     - Public gallery category filtering and fullscreen lightbox navigation.
     - Registration form fields and locked `2014` graduation set.
-    - Login, Forgot Password, and Claim Imported Account pages.
+    - Login, Forgot Password, and invalid invitation token handling.
+    - Removal verification for `/claim-account` and `/admin/import` and backend `401` enforcement on `/api/admin/financial-reports`.
     - Mobile responsiveness (`375x812` viewport horizontal overflow check).
 - **In Scope (Staging / Live Supabase Verification Checklist):**
-  - Live Supabase Auth signup/login/claim flows, RLS enforcement, multi-month receipt uploads, admin payment approval/rejection RPCs, Excel/CSV migration batches, and Realtime chat (requires configured `.env.local` pointing to a live Supabase project with `001..004` migrations applied).
+  - Live Supabase Auth signup/login/invite flows, RLS enforcement, multi-month receipt uploads, admin payment approval/rejection RPCs, opening balance & financial entry flows, and Realtime chat (requires configured `.env.local` pointing to a live Supabase project with `001..005` migrations applied).
 
 ## 3. Test Environment & Tooling
 - **OS:** Windows
@@ -28,4 +29,4 @@ Verify that the PSSMx Expols platform compiles cleanly as a production Next.js a
 
 ## 4. Entry & Exit Criteria
 - **Entry Criteria:** All application code, SQL migrations, and assets in `public/images/` committed; `npm install` completed.
-- **Exit Criteria:** `npm run build` exits with code `0` across all 27 routes; 100% of Playwright E2E tests pass with zero horizontal overflow on mobile.
+- **Exit Criteria:** `npm run build` exits with code `0` across all routes; 100% of Playwright E2E tests pass with zero horizontal overflow on mobile.

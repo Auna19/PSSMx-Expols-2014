@@ -98,4 +98,28 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     });
     expect(overflow).toBe(false);
   });
+
+  test('Data Import and Claim Imported Accounts are completely removed', async ({ page }) => {
+    const claimRes = await page.goto('/claim-account');
+    expect(claimRes?.status()).toBe(404);
+
+    await page.goto('/admin/import');
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.goto('/login');
+    await expect(page.getByText(/Claim Imported/i)).toHaveCount(0);
+
+    await page.goto('/register');
+    await expect(page.getByText(/Claim Imported/i)).toHaveCount(0);
+  });
+
+  test('Invalid invitation token shows clear error on registration page', async ({ page }) => {
+    await page.goto('/register?invite=invalid-token-123');
+    await expect(page.getByText(/invalid|expired/i)).toBeVisible();
+  });
+
+  test('Financial reports API enforces authentication on the backend', async ({ request }) => {
+    const res = await request.get('/api/admin/financial-reports?defaultLatest=true');
+    expect(res.status()).toBe(401);
+  });
 });

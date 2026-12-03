@@ -7,6 +7,7 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import { formatDateTime } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/ToastProvider';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function AnnouncementsPage() {
   const { profile, role } = useProfile();
@@ -18,6 +19,7 @@ export default function AnnouncementsPage() {
   const [content, setContent] = useState('');
   const [priority, setPriority] = useState('normal');
   const [isPinned, setIsPinned] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
     if (!isSupabaseConfigured()) return;
@@ -51,9 +53,11 @@ export default function AnnouncementsPage() {
     await load();
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
     const supabase = createClient();
-    await supabase.from('announcements').delete().eq('id', id);
+    await supabase.from('announcements').delete().eq('id', deleteTarget.id);
+    setDeleteTarget(null);
     toast.info('Announcement deleted.');
     await load();
   };
@@ -110,7 +114,7 @@ export default function AnnouncementsPage() {
                   {isAdmin && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(ann.id)}
+                      onClick={() => setDeleteTarget(ann)}
                       className="text-slate-400 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -192,6 +196,13 @@ export default function AnnouncementsPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Announcement?"
+        message={`Are you sure you want to delete "${deleteTarget?.title || 'this announcement'}"?`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

@@ -77,7 +77,7 @@ export default function MemberOverviewPage() {
     {
       label: 'Total Months Cleared',
       value: clearedMonths.length,
-      sub: 'Includes historical records',
+      sub: 'Verified monthly contributions',
       icon: CalendarCheck,
       color: 'text-emerald-700 bg-emerald-50',
     },

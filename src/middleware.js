@@ -33,10 +33,7 @@ export async function middleware(request) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isProtected =
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/claim-account');
+  const isProtected = pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();
@@ -49,5 +46,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/login', '/register', '/claim-account'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/login', '/register'],
 };

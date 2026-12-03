@@ -26,6 +26,7 @@ export default function AlumniDirectoryPage() {
         .from('profiles')
         .select('*')
         .eq('account_status', 'active')
+        .eq('is_deleted', false)
         .order('first_name', { ascending: true });
       setMembers(data || []);
       setLoading(false);

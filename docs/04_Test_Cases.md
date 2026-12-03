@@ -21,8 +21,8 @@
 | :--- | :--- | :--- | :--- |
 | TC-AUTH-01 | Protected Route Redirect | Visit `/dashboard` or `/admin` unauthenticated | Middleware redirects to `/login`. |
 | TC-AUTH-02 | Registration Form Validation | Open `/register`, check fields | All 19 fields present; `Graduation Set` is read-only `2014`; mismatched passwords show error. |
-| TC-AUTH-03 | Duplicate Email / Imported Check | Register with an email belonging to an unclaimed imported profile | System blocks duplicate creation and directs user to `/claim-account`. |
-| TC-AUTH-04 | Claim Imported Account | Open `/claim-account`, enter imported email/phone, set password | Imported profile is linked (`is_claimed = true`), historical cleared months remain intact. |
+| TC-AUTH-03 | Duplicate Email Prevention | Register with an email belonging to an existing active profile | System blocks duplicate creation with `409 Conflict`. |
+| TC-AUTH-04 | Invitation Registration | Open `/register?invite=TOKEN` with valid token | Email is pre-filled and locked; registration marks invitation `accepted`. |
 | TC-AUTH-05 | Password Recovery | Open `/forgot-password`, submit email | Supabase recovery email is triggered and confirmation message displays. |
 
 ---
@@ -38,15 +38,13 @@
 
 ---
 
-## 4. Historical Data Import & Migration (`/admin/import`)
+## 4. Simplified Financial Management & Reporting (`/admin/expenses`)
 | ID | Scenario | Steps | Expected Result |
 | :--- | :--- | :--- | :--- |
-| TC-MIG-01 | Download Sample Templates | Click `Matrix Template (.xlsx)` and `Transaction Template (.xlsx)` | Valid `.xlsx` templates download with labelled columns and example rows. |
-| TC-MIG-02 | Format 1 (Monthly Columns) Import | Upload matrix sheet, map columns, validate, confirm import | `Yes/Paid/Cleared` rows import as `cleared`; `No` remains unpaid; `payment_date` left null if unavailable. |
-| TC-MIG-03 | Unmatched Member Handling | Upload sheet with unknown member name/email | Marked `Unmatched` (never auto-merged by name); admin can manually assign and re-validate. |
-| TC-MIG-04 | Duplicate Month Prevention | Re-import an already cleared `(member, year, month)` | Flagged as `duplicate` and skipped; not counted twice. |
-| TC-MIG-05 | Opening Balance Double-Count Guard | Check `already included in Opening Balance` during import | `included_in_opening_balance = true` set on ledger rows; `get_financial_summary()` excludes them from post-opening income. |
-| TC-MIG-06 | Batch Rollback | Click `Rollback` on a batch in `Import History & Rollback` | `rollback_migration_batch` removes batch records and dependent ledger entries and logs audit entry. |
+| TC-FIN-01 | Set & Correct Opening Balance | Super Admin clicks `Set Opening Balance`, enters amount/date, saves; then clicks `Correct Opening Balance` | Opening balance updates `get_financial_summary()` once; corrections require reason and log audit trail. |
+| TC-FIN-02 | Add Financial Entry (Income / Expense) | Click `Add Financial Entry`, select type, review confirmation summary, confirm | Ledger updates balance, records actor & timestamp, and shows success toast. |
+| TC-FIN-03 | Date-Range Contribution Report | Open `Financial Reports` tab, select July–November date range, click `Apply Filter` | Displays approved contributions by payment date, groups multi-month payments per member, excludes pending/rejected. |
+| TC-FIN-04 | Multi-Sheet Excel & PDF Export | Click `Export Excel` and `Export PDF` | Excel contains `Contribution Summary` + `Detailed Transactions`; PDF renders logo, summary, and repeating headers. |
 
 ---
 

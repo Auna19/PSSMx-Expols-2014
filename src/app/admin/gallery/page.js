@@ -7,6 +7,7 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import { validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function AdminGalleryPage() {
   const { profile } = useProfile();
@@ -19,6 +20,7 @@ export default function AdminGalleryPage() {
   const [files, setFiles] = useState([]);
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
     if (!isSupabaseConfigured()) return;
@@ -78,9 +80,11 @@ export default function AdminGalleryPage() {
     await load();
   };
 
-  const deletePhoto = async (id) => {
+  const deletePhoto = async () => {
+    if (!deleteTarget) return;
     const supabase = createClient();
-    await supabase.from('gallery').delete().eq('id', id);
+    await supabase.from('gallery').delete().eq('id', deleteTarget.id);
+    setDeleteTarget(null);
     toast.info('Photo removed from gallery.');
     await load();
   };
@@ -211,7 +215,7 @@ export default function AdminGalleryPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deletePhoto(p.id)}
+                    onClick={() => setDeleteTarget(p)}
                     className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                     title="Delete Photo"
                   >
@@ -224,6 +228,14 @@ export default function AdminGalleryPage() {
           </div>
         ))}
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Photo?"
+        message={`Are you sure you want to delete "${deleteTarget?.title || 'this photo'}" from the gallery?`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={deletePhoto}
+      />
     </div>
   );
 }

@@ -199,8 +199,8 @@ export default function MyContributionsPage() {
         <div>
           <h1 className="text-2xl font-bold text-navy-900">My Contributions</h1>
           <p className="text-xs text-slate-500">
-            Monthly dues are ₦1,000/month starting July 2026. Imported historical records appear as
-            Cleared automatically.
+            Monthly dues are ₦1,000/month starting July 2026. Submit your payment receipt for
+            verification.
           </p>
         </div>
         <button
@@ -264,19 +264,13 @@ export default function MyContributionsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-xs text-slate-500">
                       {rec ? (
-                        rec.source === 'imported' ? (
-                          <span className="font-medium text-blue-700">
-                            Manually Imported Historical Payment
-                          </span>
-                        ) : (
-                          <span>New Platform Payment</span>
-                        )
+                        <span>Platform Payment</span>
                       ) : (
                         '—'
                       )}
                     </td>
                     <td className="py-3.5 pl-4 text-xs text-slate-500">
-                      {rec?.payment_date ? formatDate(rec.payment_date) : status === 'cleared' ? 'Historical (Date Unspecified)' : '—'}
+                      {rec?.payment_date ? formatDate(rec.payment_date) : '—'}
                     </td>
                   </tr>
                 );
@@ -297,8 +291,8 @@ export default function MyContributionsPage() {
           <p className="py-6 text-center text-xs text-slate-500">Loading payment history...</p>
         ) : submissions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-            No platform payment submissions yet. Historical payments imported by Admin are shown in
-            the tracker above.
+            No payment submissions yet. Click &ldquo;Submit Payment&rdquo; to pay for one or more
+            months.
           </div>
         ) : (
           <div className="overflow-x-auto">

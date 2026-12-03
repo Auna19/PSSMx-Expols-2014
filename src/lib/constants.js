@@ -4,6 +4,43 @@ export const DUES_START_MONTH = 7; // July 2026
 export const MAX_UPLOAD_SIZE_KB = 300;
 export const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_KB * 1024;
 
+export function canUserPerform(role, permissions = {}, action) {
+  if (role === 'super_admin') return true;
+  if (action === 'delete_member') return false;
+  if (role === 'admin') {
+    if (['set_opening_balance', 'add_income', 'view_financial_reports'].includes(action)) {
+      return permissions?.[action] === true;
+    }
+    if (
+      [
+        'invite_member',
+        'invite_members',
+        'create_member',
+        'create_member_account',
+        'suspend_member',
+        'restore_member',
+        'add_expense',
+        'export_reports',
+        'view_members',
+        'verify_payments',
+      ].includes(action)
+    ) {
+      return permissions?.[action] !== false;
+    }
+    return false;
+  }
+  if (role === 'finance_officer') {
+    if (['set_opening_balance', 'add_income'].includes(action)) {
+      return permissions?.[action] === true;
+    }
+    if (['add_expense', 'export_reports', 'view_financial_reports', 'view_members', 'verify_payments'].includes(action)) {
+      return permissions?.[action] !== false;
+    }
+    return false;
+  }
+  return false;
+}
+
 export function validateUploadFile(file, label = 'File') {
   if (!file) return { valid: false, error: `Please select a ${label.toLowerCase()}.` };
   if (file.size > MAX_UPLOAD_SIZE_BYTES) {

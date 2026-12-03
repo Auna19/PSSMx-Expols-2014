@@ -20,6 +20,7 @@ import { formatDateTime } from '@/lib/formatters';
 import { validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function CommunityChatPage() {
   const { profile, role } = useProfile();
@@ -37,6 +38,7 @@ export default function CommunityChatPage() {
   const [replyTo, setReplyTo] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sending, setSending] = useState(false);
+  const [deleteMsgTarget, setDeleteMsgTarget] = useState(null);
 
   // Admin new group modal
   const [newGroupOpen, setNewGroupOpen] = useState(false);
@@ -217,12 +219,14 @@ export default function CommunityChatPage() {
     setSending(false);
   };
 
-  const handleDeleteMessage = async (msgId) => {
+  const handleDeleteMessage = async () => {
+    if (!deleteMsgTarget) return;
     const supabase = createClient();
     await supabase
       .from('messages')
       .update({ is_deleted: true, content: 'This message was removed by moderation.' })
-      .eq('id', msgId);
+      .eq('id', deleteMsgTarget.id);
+    setDeleteMsgTarget(null);
     toast.info('Message removed.');
   };
 
@@ -429,7 +433,7 @@ export default function CommunityChatPage() {
                         {(isMe || isAdmin) && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteMessage(m.id)}
+                            onClick={() => setDeleteMsgTarget(m)}
                             className="rounded p-1 text-rose-600 hover:bg-rose-50"
                             title="Delete"
                           >
@@ -587,6 +591,13 @@ export default function CommunityChatPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteMsgTarget)}
+        title="Delete Message?"
+        message="Are you sure you want to delete this message from the chat?"
+        onCancel={() => setDeleteMsgTarget(null)}
+        onConfirm={handleDeleteMessage}
+      />
     </div>
   );
 }

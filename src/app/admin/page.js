@@ -1,74 +1,116 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
+  Calendar,
   CheckSquare,
-  DatabaseBackup,
+  Image as ImageIcon,
+  Landmark,
+  MailPlus,
+  Plus,
   Receipt,
   Shield,
+  Sparkles,
+  UserPlus,
   Users,
+  UserX,
   Wallet,
 } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useProfile } from '@/components/providers/ProfileProvider';
+import { canUserPerform } from '@/lib/constants';
 import { formatDateTime, formatNaira } from '@/lib/formatters';
+import {
+  AddFinancialEntryModal,
+  OpeningBalanceModal,
+} from '@/components/financials/FinancialActionModals';
 
 export default function AdminOverviewPage() {
+  const { role, permissions } = useProfile();
   const [stats, setStats] = useState({
     totalMembers: 0,
     activeMembers: 0,
+    suspendedMembers: 0,
     pendingSubmissions: 0,
+    upcomingEvents: 0,
     fin: null,
   });
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [openingModalOpen, setOpeningModalOpen] = useState(false);
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!isSupabaseConfigured()) {
       setLoading(false);
       return;
     }
 
-    const load = async () => {
-      const supabase = createClient();
-      const [memRes, subRes, finRes, auditRes] = await Promise.all([
-        supabase.from('profiles').select('id, account_status'),
-        supabase.from('payment_submissions').select('id').eq('status', 'pending'),
-        supabase.rpc('get_financial_summary'),
-        supabase
-          .from('audit_logs')
-          .select('*, actor:profiles!actor_id(first_name, last_name)')
-          .order('created_at', { ascending: false })
-          .limit(10),
-      ]);
+    const supabase = createClient();
+    const todayIso = new Date().toISOString().slice(0, 10);
 
-      const members = memRes.data || [];
-      setStats({
-        totalMembers: members.length,
-        activeMembers: members.filter((m) => m.account_status === 'active').length,
-        pendingSubmissions: subRes.data?.length || 0,
-        fin: finRes.data || null,
-      });
-      setAuditLogs(auditRes.data || []);
-      setLoading(false);
-    };
+    const [memRes, subRes, evRes, finRes, auditRes] = await Promise.all([
+      supabase.from('profiles').select('id, account_status').eq('is_deleted', false),
+      supabase.from('payment_submissions').select('id').eq('status', 'pending'),
+      supabase.from('events').select('id').gte('event_date', todayIso),
+      supabase.rpc('get_financial_summary'),
+      supabase
+        .from('audit_logs')
+        .select('*, actor:profiles!actor_id(first_name, last_name)')
+        .order('created_at', { ascending: false })
+        .limit(10),
+    ]);
 
-    load();
+    const members = memRes.data || [];
+    setStats({
+      totalMembers: members.length,
+      activeMembers: members.filter((m) => m.account_status === 'active').length,
+      suspendedMembers: members.filter((m) => m.account_status === 'suspended').length,
+      pendingSubmissions: subRes.data?.length || 0,
+      upcomingEvents: evRes.data?.length || 0,
+      fin: finRes.data || null,
+    });
+    setAuditLogs(auditRes.data || []);
+    setLoading(false);
   }, []);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const canSetOpening = canUserPerform(role, permissions, 'set_opening_balance');
+  const hasOpening = Number(stats.fin?.opening_balance || 0) > 0;
+  const canAddIncome = canUserPerform(role, permissions, 'add_income');
+  const canAddExpense = canUserPerform(role, permissions, 'add_expense');
+  const canAddEntry = canAddIncome || canAddExpense;
+  const canInvite = canUserPerform(role, permissions, 'invite_members');
+  const canCreateMember = canUserPerform(role, permissions, 'create_member_account');
+  const canVerifyPayments = canUserPerform(role, permissions, 'verify_payments');
+  const canViewReports = canUserPerform(role, permissions, 'view_financial_reports');
+
   const cards = [
-    { label: 'Total Members', value: stats.totalMembers, icon: Users },
+    { label: 'Total Registered Members', value: stats.totalMembers, icon: Users },
     { label: 'Active Members', value: stats.activeMembers, icon: Shield },
-    { label: 'Total Approved Income', value: formatNaira(stats.fin?.total_approved_income), icon: Wallet },
-    { label: 'Total Expenses', value: formatNaira(stats.fin?.total_expenses), icon: Receipt },
-    { label: 'Current Balance', value: formatNaira(stats.fin?.current_balance), icon: Wallet },
-    { label: 'Pending Submissions', value: stats.pendingSubmissions, icon: CheckSquare },
+    { label: 'Suspended Members', value: stats.suspendedMembers, icon: UserX },
     {
-      label: 'Outstanding Contributions',
-      value: formatNaira(stats.fin?.outstanding_contributions_amount),
-      icon: AlertCircle,
+      label: 'Total Approved Contributions',
+      value: formatNaira(stats.fin?.monthly_contribution_income),
+      icon: Wallet,
     },
+    {
+      label: 'Total Other Income',
+      value: formatNaira(stats.fin?.other_income),
+      icon: Sparkles,
+    },
+    { label: 'Total Expenses', value: formatNaira(stats.fin?.total_expenses), icon: Receipt },
+    {
+      label: 'Current Available Balance',
+      value: formatNaira(stats.fin?.current_balance),
+      icon: Landmark,
+    },
+    { label: 'Pending Submissions', value: stats.pendingSubmissions, icon: CheckSquare },
+    { label: 'Upcoming Events', value: stats.upcomingEvents, icon: Calendar },
   ];
 
   return (
@@ -77,28 +119,45 @@ export default function AdminOverviewPage() {
         <div>
           <h1 className="text-2xl font-bold text-navy-900">Administrator Overview</h1>
           <p className="text-xs text-slate-500">
-            Manage members, verify payments, record expenses, and migrate historical records.
+            Manage members, invitations, payment verifications, and association finances.
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/admin/payments"
-            className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
-          >
-            <CheckSquare className="h-4 w-4" />
-            <span>Verify Payments ({stats.pendingSubmissions})</span>
-          </Link>
-          <Link
-            href="/admin/import"
-            className="motion-btn inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
-          >
-            <DatabaseBackup className="h-4 w-4" />
-            <span>Data Import &amp; Migration</span>
-          </Link>
+          {canVerifyPayments && (
+            <Link
+              href="/admin/payments"
+              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+            >
+              <CheckSquare className="h-4 w-4 text-gold-400" />
+              <span>Review Payments ({stats.pendingSubmissions})</span>
+            </Link>
+          )}
+          {canSetOpening && (!hasOpening || role === 'super_admin') && (
+            <button
+              type="button"
+              onClick={() => setOpeningModalOpen(true)}
+              className="motion-btn inline-flex items-center gap-2 rounded-xl border border-navy-900 bg-white px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-50"
+            >
+              <Landmark className="h-4 w-4 text-gold-600" />
+              <span>{hasOpening ? 'Correct Opening Balance' : 'Set Opening Balance'}</span>
+            </button>
+          )}
+          {canAddEntry && (
+            <button
+              type="button"
+              onClick={() => setEntryModalOpen(true)}
+              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Financial Entry</span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 9 Overview Metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
@@ -118,6 +177,61 @@ export default function AdminOverviewPage() {
         })}
       </div>
 
+      {/* Quick Actions */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-navy-900">Quick Actions</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {canInvite && (
+            <Link
+              href="/admin/members"
+              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            >
+              <MailPlus className="h-4 w-4 text-gold-600" />
+              <span>Invite Member</span>
+            </Link>
+          )}
+          {canCreateMember && (
+            <Link
+              href="/admin/members"
+              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            >
+              <UserPlus className="h-4 w-4 text-navy-900" />
+              <span>Create Member Account</span>
+            </Link>
+          )}
+          <Link
+            href="/admin/members"
+            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+          >
+            <Users className="h-4 w-4 text-navy-900" />
+            <span>View Members</span>
+          </Link>
+          <Link
+            href="/admin/expenses"
+            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+          >
+            <Receipt className="h-4 w-4 text-rose-600" />
+            <span>Manage Expenses</span>
+          </Link>
+          {canViewReports && (
+            <Link
+              href="/admin/expenses?tab=reports"
+              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            >
+              <Landmark className="h-4 w-4 text-emerald-600" />
+              <span>Financial Reports</span>
+            </Link>
+          )}
+          <Link
+            href="/admin/gallery"
+            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+          >
+            <ImageIcon className="h-4 w-4 text-gold-600" />
+            <span>Manage Gallery</span>
+          </Link>
+        </div>
+      </div>
+
       {/* Audit Trail */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-base font-bold text-navy-900">Recent Audit Logs</h2>
@@ -127,7 +241,7 @@ export default function AdminOverviewPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 uppercase">
+                <tr className="border-b border-slate-200 uppercase text-slate-500">
                   <th className="py-2.5 pr-4">Timestamp</th>
                   <th className="py-2.5 px-4">Actor</th>
                   <th className="py-2.5 px-4">Action</th>
@@ -150,6 +264,22 @@ export default function AdminOverviewPage() {
           </div>
         )}
       </div>
+
+      <OpeningBalanceModal
+        open={openingModalOpen}
+        onClose={() => setOpeningModalOpen(false)}
+        existingSummary={stats.fin}
+        role={role}
+        onSuccess={load}
+      />
+
+      <AddFinancialEntryModal
+        open={entryModalOpen}
+        onClose={() => setEntryModalOpen(false)}
+        canAddIncome={canAddIncome}
+        canAddExpense={canAddExpense}
+        onSuccess={load}
+      />
     </div>
   );
 }

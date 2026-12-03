@@ -1,21 +1,31 @@
 function wrapEmailLayout({ heading, bodyHtml }) {
   return `
-  <div style="background-color:#F8FAFC;padding:32px 16px;font-family:'Inter',Arial,sans-serif;color:#0F172A;">
-    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">
-      <div style="background:#0F2342;padding:24px 28px;text-align:center;">
-        <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#E5B249;">
-          PSSMx Expols • PSS Minna 2014 Set
-        </p>
-        <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;color:#FFFFFF;">${heading}</h1>
-      </div>
-      <div style="padding:28px;font-size:14px;line-height:1.6;color:#334155;">
-        ${bodyHtml}
-      </div>
-      <div style="background:#F1F5F9;padding:16px 28px;text-align:center;font-size:11px;color:#64748B;">
-        One School. One Set. A Lifetime of Brotherhood. • © 2026 PSSMx Expols
-      </div>
-    </div>
-  </div>`;
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;color:#0F172A;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="560" border="0" cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;">
+          <tr>
+            <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;padding:24px 28px;">
+              <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#E5B249;">
+                PSSMx Expols &bull; PSS Minna 2014 Set
+              </p>
+              <h1 style="margin:6px 0 0;font-size:20px;font-weight:bold;color:#FFFFFF;">${heading}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:14px;line-height:22px;color:#334155;">
+              ${bodyHtml}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" bgcolor="#F1F5F9" style="background-color:#F1F5F9;padding:16px 28px;font-size:11px;color:#64748B;">
+              One School. One Set. A Lifetime of Brotherhood. &bull; &copy; 2026 PSSMx Expols
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>`;
 }
 
 export function welcomeMemberEmail({ firstName }) {
@@ -70,4 +80,56 @@ export function announcementEmail({ title, content, priority = 'normal' }) {
       bodyHtml: `<p style="white-space:pre-line;">${content}</p>`,
     }),
   };
+}
+
+
+export function invitationEmail({ firstName, inviteUrl, personalMessage, expiresAt }) {
+  const greeting = firstName ? `Dear ${firstName},` : 'Dear Classmate,';
+  const expiryText = expiresAt
+    ? new Date(expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
+    : 'in 7 days';
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      You have been invited by the association leadership to join the official
+      <strong>PSSMx Expols (Police Secondary School Minna — 2014 Set)</strong> alumni platform.
+    </p>
+    ${
+      personalMessage
+        ? `<div style="margin:14px 0;padding:12px 14px;background:#F8FAFC;border-left:3px solid #D49B28;border-radius:6px;font-size:13px;color:#334155;">
+             "${personalMessage}"
+           </div>`
+        : ''
+    }
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      Click the button below to complete your registration. This secure invitation link is valid for one-time use and expires on <strong>${expiryText}</strong>.
+    </p>
+  `;
+  return wrapEmailLayout({
+    title: 'You Are Invited to PSSMx Expols',
+    preheader: 'Complete your PSSMx Expols 2014 Set alumni registration.',
+    bodyHtml,
+    ctaLabel: 'Accept Invitation & Register',
+    ctaUrl: inviteUrl,
+  });
+}
+
+export function accountSetupEmail({ firstName, setupUrl }) {
+  const greeting = firstName ? `Dear ${firstName},` : 'Dear Member,';
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      An administrator has created your member account on the <strong>PSSMx Expols (2014 Set)</strong> alumni platform.
+    </p>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      To protect your privacy, please use the secure link below to set your own password and sign in.
+    </p>
+  `;
+  return wrapEmailLayout({
+    title: 'Set Up Your PSSMx Expols Password',
+    preheader: 'Set your password to access your PSSMx Expols alumni account.',
+    bodyHtml,
+    ctaLabel: 'Set Your Password',
+    ctaUrl: setupUrl,
+  });
 }
