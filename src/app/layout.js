@@ -6,6 +6,11 @@ export const metadata = {
   title: 'PSSMx Expols — Police Secondary School Minna (2014 Set)',
   description:
     'Official digital home for the 2014 graduating set of Police Secondary School, Minna. Reconnecting classmates, managing contributions, and preserving school memories.',
+  icons: {
+    icon: '/images/logo-expols.png',
+    shortcut: '/images/logo-expols.png',
+    apple: '/images/logo-expols.png',
+  },
 };
 
 export default function RootLayout({ children }) {
