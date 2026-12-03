@@ -184,7 +184,7 @@ export default function AdminOverviewPage() {
           {canInvite && (
             <Link
               href="/admin/members"
-              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+              className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
             >
               <MailPlus className="h-4 w-4 text-gold-600" />
               <span>Invite Member</span>
@@ -193,7 +193,7 @@ export default function AdminOverviewPage() {
           {canCreateMember && (
             <Link
               href="/admin/members"
-              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+              className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
             >
               <UserPlus className="h-4 w-4 text-navy-900" />
               <span>Create Member Account</span>
@@ -201,14 +201,14 @@ export default function AdminOverviewPage() {
           )}
           <Link
             href="/admin/members"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
           >
             <Users className="h-4 w-4 text-navy-900" />
             <span>View Members</span>
           </Link>
           <Link
             href="/admin/expenses"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
           >
             <Receipt className="h-4 w-4 text-rose-600" />
             <span>Manage Expenses</span>
@@ -216,7 +216,7 @@ export default function AdminOverviewPage() {
           {canViewReports && (
             <Link
               href="/admin/expenses?tab=reports"
-              className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+              className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
             >
               <Landmark className="h-4 w-4 text-emerald-600" />
               <span>Financial Reports</span>
@@ -224,7 +224,7 @@ export default function AdminOverviewPage() {
           )}
           <Link
             href="/admin/gallery"
-            className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
+            className="motion-card flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 text-xs font-semibold text-navy-900 transition-colors hover:border-gold-400 hover:bg-slate-50"
           >
             <ImageIcon className="h-4 w-4 text-gold-600" />
             <span>Manage Gallery</span>

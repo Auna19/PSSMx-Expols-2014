@@ -40,6 +40,31 @@
   input::-ms-clear {
     display: none;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast) var(--ease-smooth),
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease,
+      opacity var(--duration-fast) ease;
+  }
+
+  button:not(:disabled):not([class*="-translate-y-"]):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -4px rgba(15, 35, 66, 0.16);
+  }
+
+  button:not(:disabled):not([class*="-translate-y-"]):active {
+    transform: translateY(0) scale(0.985);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
 /* ==========================================
@@ -126,7 +151,9 @@
 }
 
 .motion-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px -8px rgba(15, 35, 66, 0.14);
+  border-color: rgba(212, 155, 40, 0.65);
 }
 
 .motion-btn {
@@ -134,12 +161,18 @@
     transform var(--duration-fast) var(--ease-smooth),
     background-color var(--duration-fast) ease,
     border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
     box-shadow var(--duration-fast) ease,
     opacity var(--duration-fast) ease;
 }
 
+.motion-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(15, 35, 66, 0.18);
+}
+
 .motion-btn:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: translateY(0) scale(0.985);
 }
 
 /* Subtle skeleton loader */
@@ -174,7 +207,10 @@
   }
 
   .motion-card:hover,
-  .motion-btn:active:not(:disabled) {
+  .motion-btn:hover:not(:disabled),
+  .motion-btn:active:not(:disabled),
+  button:not(:disabled):not([class*="-translate-y-"]):hover,
+  button:not(:disabled):not([class*="-translate-y-"]):active {
     transform: none !important;
   }
 }

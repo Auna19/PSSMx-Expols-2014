@@ -235,7 +235,7 @@ export default function FinancialReportsTab({ canExport }) {
                 type="button"
                 disabled={exporting || loading}
                 onClick={() => handleExport('csv-detailed')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 disabled:opacity-50"
+                className="motion-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>CSV (Detailed)</span>
@@ -244,7 +244,7 @@ export default function FinancialReportsTab({ canExport }) {
                 type="button"
                 disabled={exporting || loading}
                 onClick={() => handleExport('csv-summary')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 disabled:opacity-50"
+                className="motion-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>CSV (Summary)</span>
@@ -253,7 +253,7 @@ export default function FinancialReportsTab({ canExport }) {
                 type="button"
                 disabled={exporting || loading}
                 onClick={() => handleExport('xlsx')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                className="motion-btn inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 <span>Export Excel</span>
@@ -262,7 +262,7 @@ export default function FinancialReportsTab({ canExport }) {
                 type="button"
                 disabled={exporting || loading}
                 onClick={() => handleExport('pdf')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                className="motion-btn inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>Export PDF</span>
@@ -324,7 +324,7 @@ export default function FinancialReportsTab({ canExport }) {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
+              className="motion-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -338,7 +338,7 @@ export default function FinancialReportsTab({ canExport }) {
               disabled={loading}
               onClick={handleReset}
               title="Reset Filter"
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="motion-btn inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>
@@ -349,7 +349,7 @@ export default function FinancialReportsTab({ canExport }) {
 
       {/* Summary KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="motion-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total Members Who Paid</span>
             <Users className="h-4 w-4 text-navy-900" />
@@ -358,7 +358,7 @@ export default function FinancialReportsTab({ canExport }) {
             {loading ? '—' : report.summary.total_members}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="motion-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">Total Contribution Months</span>
             <CalendarRange className="h-4 w-4 text-gold-600" />
@@ -367,7 +367,7 @@ export default function FinancialReportsTab({ canExport }) {
             {loading ? '—' : report.summary.total_months}
           </p>
         </div>
-        <div className="rounded-2xl bg-navy-900 p-5 text-white shadow-sm">
+        <div className="motion-card rounded-2xl bg-navy-900 p-5 text-white shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-300">
               Total Approved Contributions
