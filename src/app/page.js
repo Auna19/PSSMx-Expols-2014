@@ -39,10 +39,10 @@ export default async function HomePage() {
       note: 'Verified 2014 Set classmates',
     },
     {
-      label: 'Total Approved Contributions',
-      value: formatNaira(stats?.total_approved_contributions || 0),
+      label: 'Current Available Balance',
+      value: formatNaira(stats?.current_available_balance ?? stats?.total_approved_contributions ?? 0),
       icon: Wallet,
-      note: 'Transparent ledger since July 2026',
+      note: 'Opening balance + contributions + income − expenses',
     },
     {
       label: 'Community Activities',

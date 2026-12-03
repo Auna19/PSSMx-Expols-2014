@@ -9,6 +9,7 @@ export async function getPublicSiteData() {
     stats: {
       registered_members: 0,
       total_approved_contributions: 0,
+      current_available_balance: 0,
       community_activities: 0,
       years_of_friendship: Math.max(1, new Date().getFullYear() - 2014),
     },
@@ -20,13 +21,14 @@ export async function getPublicSiteData() {
 
   try {
     const supabase = await createClient();
-    const [settingsRes, galleryRes, statsRes] = await Promise.all([
+    const [settingsRes, galleryRes, statsRes, finRes] = await Promise.all([
       supabase.from('site_settings').select('key, value'),
       supabase
         .from('gallery')
         .select('id, title, caption, image_url, is_featured, display_order, gallery_categories(name, slug)')
         .order('display_order', { ascending: true }),
       supabase.rpc('get_public_stats'),
+      supabase.rpc('get_financial_summary'),
     ]);
 
     const content = { ...DEFAULT_SITE_CONTENT };
@@ -50,7 +52,16 @@ export async function getPublicSiteData() {
         }))
       : DEFAULT_GALLERY_ITEMS;
 
-    const stats = statsRes.data || fallback.stats;
+    const baseStats = statsRes.data || fallback.stats;
+    const finSummary = finRes?.data || null;
+    const stats = {
+      ...baseStats,
+      current_available_balance:
+        finSummary?.current_balance ??
+        baseStats.current_available_balance ??
+        baseStats.total_approved_contributions ??
+        0,
+    };
 
     return {
       configured: true,

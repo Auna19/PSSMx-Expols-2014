@@ -187,3 +187,38 @@ ALTER TABLE public.member_invitations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Admins manage member invitations" ON public.member_invitations;
 CREATE POLICY "Admins manage member invitations" ON public.member_invitations
   FOR ALL TO authenticated USING (public.is_admin());
+
+
+-- Update get_public_stats() so the landing page displays Current Available Balance
+-- (Opening Balance + Approved Contributions + Other Recorded Income - Total Recorded Expenses)
+CREATE OR REPLACE FUNCTION public.get_public_stats()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_members INTEGER;
+  v_fin JSONB;
+  v_activities INTEGER;
+  v_years INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO v_members
+    FROM public.profiles
+    WHERE account_status = 'active' AND COALESCE(is_deleted, FALSE) = FALSE;
+
+  v_fin := public.get_financial_summary();
+
+  SELECT (SELECT COUNT(*) FROM public.events) + (SELECT COUNT(*) FROM public.announcements) INTO v_activities;
+  v_years := GREATEST(1, EXTRACT(YEAR FROM NOW())::INTEGER - 2014);
+
+  RETURN jsonb_build_object(
+    'registered_members', v_members,
+    'total_approved_contributions', COALESCE((v_fin->>'monthly_contribution_income')::NUMERIC, 0),
+    'current_available_balance', COALESCE((v_fin->>'current_balance')::NUMERIC, 0),
+    'community_activities', v_activities,
+    'years_of_friendship', v_years
+  );
+END;
+$$;

@@ -31,7 +31,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
 
     // Real stats labels
     await expect(page.getByText('Registered Members', { exact: true })).toBeVisible();
-    await expect(page.getByText('Total Approved Contributions')).toBeVisible();
+    await expect(page.getByText('Current Available Balance')).toBeVisible();
     await expect(page.getByText('Years of Friendship')).toBeVisible();
 
     // Contact & Bank info
