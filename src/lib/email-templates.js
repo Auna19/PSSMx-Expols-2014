@@ -90,27 +90,39 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
     : 'in 7 days';
   const bodyHtml = `
     <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#475569;">
       You have been invited by the association leadership to join the official
-      <strong>PSSMx Expols (Police Secondary School Minna — 2014 Set)</strong> alumni platform.
+      <strong>PSSMx Expols (Police Secondary School Minna &mdash; 2014 Set)</strong> alumni platform.
     </p>
     ${
       personalMessage
-        ? `<div style="margin:14px 0;padding:12px 14px;background:#F8FAFC;border-left:3px solid #D49B28;border-radius:6px;font-size:13px;color:#334155;">
-             "${personalMessage}"
+        ? `<div style="margin:14px 0;padding:12px 14px;background:#F8FAFC;border-left:3px solid #D49B28;font-size:13px;color:#334155;">
+             &ldquo;${personalMessage}&rdquo;
            </div>`
         : ''
     }
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+    <p style="margin:0 0 18px 0;font-size:14px;line-height:22px;color:#475569;">
       Click the button below to complete your registration. This secure invitation link is valid for one-time use and expires on <strong>${expiryText}</strong>.
+    </p>
+    <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:24px auto;">
+      <tr>
+        <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;border-radius:8px;">
+          <a href="${inviteUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
+            Accept Invitation &amp; Register
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:16px 0 6px;font-size:12px;line-height:18px;color:#64748B;">
+      If the button above does not work, copy and paste this link into your browser:
+    </p>
+    <p style="margin:0;font-size:12px;line-height:18px;word-break:break-all;color:#1E4278;">
+      ${inviteUrl}
     </p>
   `;
   return wrapEmailLayout({
-    title: 'You Are Invited to PSSMx Expols',
-    preheader: 'Complete your PSSMx Expols 2014 Set alumni registration.',
+    heading: 'You Are Invited to PSSMx Expols',
     bodyHtml,
-    ctaLabel: 'Accept Invitation & Register',
-    ctaUrl: inviteUrl,
   });
 }
 
@@ -118,18 +130,30 @@ export function accountSetupEmail({ firstName, setupUrl }) {
   const greeting = firstName ? `Dear ${firstName},` : 'Dear Member,';
   const bodyHtml = `
     <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#475569;">
       An administrator has created your member account on the <strong>PSSMx Expols (2014 Set)</strong> alumni platform.
     </p>
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
-      To protect your privacy, please use the secure link below to set your own password and sign in.
+    <p style="margin:0 0 18px 0;font-size:14px;line-height:22px;color:#475569;">
+      To protect your privacy, please use the secure button below to set your own password and sign in.
+    </p>
+    <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:24px auto;">
+      <tr>
+        <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;border-radius:8px;">
+          <a href="${setupUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
+            Set Your Password
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:16px 0 6px;font-size:12px;line-height:18px;color:#64748B;">
+      If the button above does not work, copy and paste this link into your browser:
+    </p>
+    <p style="margin:0;font-size:12px;line-height:18px;word-break:break-all;color:#1E4278;">
+      ${setupUrl}
     </p>
   `;
   return wrapEmailLayout({
-    title: 'Set Up Your PSSMx Expols Password',
-    preheader: 'Set your password to access your PSSMx Expols alumni account.',
+    heading: 'Set Up Your PSSMx Expols Password',
     bodyHtml,
-    ctaLabel: 'Set Your Password',
-    ctaUrl: setupUrl,
   });
 }
