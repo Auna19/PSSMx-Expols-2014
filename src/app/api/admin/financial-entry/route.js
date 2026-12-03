@@ -95,7 +95,7 @@ export async function POST(request) {
       }
     }
 
-    await admin.from('financial_transactions').insert({
+    const { error: txErr } = await admin.from('financial_transactions').insert({
       transaction_type: entry_type,
       category: category || (entry_type === 'income' ? 'Other Income' : 'Other'),
       title: entryTitle,
@@ -106,6 +106,10 @@ export async function POST(request) {
       reference_id: refId,
       created_by: actor.profile.id,
     });
+
+    if (txErr) {
+      return NextResponse.json({ error: txErr.message }, { status: 400 });
+    }
 
     await admin.from('audit_logs').insert({
       actor_id: actor.profile.id,

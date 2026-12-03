@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FileUp, Landmark, PlusCircle, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { EXPENSE_CATEGORIES, validateUploadFile } from '@/lib/constants';
@@ -11,22 +11,45 @@ import { useToast } from '@/components/ui/ToastProvider';
 export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSuccess }) {
   const toast = useToast();
   const isCorrection = Boolean(existingSummary?.opening_balance_id);
-  const [amount, setAmount] = useState(
-    isCorrection ? String(existingSummary?.opening_balance || '') : ''
-  );
+  const [amount, setAmount] = useState('');
+  const [correctionMode, setCorrectionMode] = useState('add');
   const [effectiveDate, setEffectiveDate] = useState(
-    existingSummary?.opening_date || new Date().toISOString().slice(0, 10)
+    new Date().toISOString().slice(0, 10)
   );
-  const [description, setDescription] = useState(
-    existingSummary?.opening_description || ''
-  );
+  const [description, setDescription] = useState('');
   const [correctionReason, setCorrectionReason] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
   const [confirmStep, setConfirmStep] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    setConfirmStep(false);
+    setCorrectionReason('');
+    setReceiptFile(null);
+    setCorrectionMode('add');
+    if (isCorrection) {
+      setAmount('');
+      setEffectiveDate(existingSummary?.opening_date || new Date().toISOString().slice(0, 10));
+      setDescription(existingSummary?.opening_description || '');
+    } else {
+      setAmount('');
+      setEffectiveDate(new Date().toISOString().slice(0, 10));
+      setDescription('');
+    }
+  }, [open, isCorrection, existingSummary]);
+
   if (!open) return null;
+
+  const previousAmount = Number(existingSummary?.opening_balance || 0);
+  const enteredAmount = Number(amount || 0);
+  const computedNewBalance = isCorrection
+    ? correctionMode === 'add'
+      ? previousAmount + enteredAmount
+      : enteredAmount
+    : enteredAmount;
 
   const handleReview = (e) => {
     e.preventDefault();
@@ -67,6 +90,7 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
           description,
           supporting_document_url: receiptUrl,
           correction_reason: isCorrection ? correctionReason : undefined,
+          correction_mode: isCorrection ? correctionMode : undefined,
         }),
       });
       const json = await res.json();
@@ -130,13 +154,19 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
             <div className="rounded-xl bg-slate-50 p-4 text-xs space-y-2 border border-slate-200">
               <p className="font-bold text-navy-900">Please confirm this Opening Balance:</p>
               {isCorrection && (
-                <p>
-                  Previous Amount: <strong>{formatNaira(existingSummary?.opening_balance)}</strong>
-                </p>
+                <>
+                  <p>
+                    Previous Opening Balance: <strong>{formatNaira(previousAmount)}</strong>
+                  </p>
+                  <p>
+                    {correctionMode === 'add' ? 'Amount Added:' : 'Replacement Amount:'}{' '}
+                    <strong>{formatNaira(enteredAmount)}</strong>
+                  </p>
+                </>
               )}
               <p>
                 {isCorrection ? 'New Opening Balance:' : 'Opening Balance:'}{' '}
-                <strong className="text-navy-900">{formatNaira(amount)}</strong>
+                <strong className="text-navy-900">{formatNaira(computedNewBalance)}</strong>
               </p>
               <p>
                 Effective Date: <strong>{formatDate(effectiveDate)}</strong>
@@ -173,16 +203,45 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
         ) : (
           <form onSubmit={handleReview} className="space-y-4">
             {isCorrection && (
-              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 border border-amber-200">
-                Current Opening Balance:{' '}
-                <strong>{formatNaira(existingSummary?.opening_balance)}</strong>. Corrections are
-                permanently recorded in the audit log.
+              <div className="space-y-3">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  Current Opening Balance:{' '}
+                  <strong>{formatNaira(previousAmount)}</strong>. Choose whether to add to this
+                  balance or replace it. To record new donations or other income, use{' '}
+                  <strong>Add Financial Entry → Additional Funds / Income</strong>.
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCorrectionMode('add')}
+                    className={`motion-btn rounded-xl border px-3 py-2 text-xs font-bold ${
+                      correctionMode === 'add'
+                        ? 'border-navy-900 bg-navy-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    Add to Balance (+)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCorrectionMode('replace')}
+                    className={`motion-btn rounded-xl border px-3 py-2 text-xs font-bold ${
+                      correctionMode === 'replace'
+                        ? 'border-navy-900 bg-navy-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    Replace Balance (=)
+                  </button>
+                </div>
               </div>
             )}
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Opening Balance Amount (₦) *
+                {isCorrection && correctionMode === 'add'
+                  ? 'Amount to Add to Opening Balance (₦) *'
+                  : 'Opening Balance Amount (₦) *'}
               </label>
               <input
                 type="number"
@@ -194,6 +253,11 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
                 placeholder="e.g. 100000"
                 className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
               />
+              {isCorrection && amount !== '' && (
+                <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                  New Opening Balance will be: {formatNaira(computedNewBalance)}
+                </p>
+              )}
             </div>
 
             <div>
@@ -307,6 +371,17 @@ export function AddFinancialEntryModal({
         : 'income';
 
   const [entryType, setEntryType] = useState(initialType);
+
+  useEffect(() => {
+    if (!open) return;
+    setEntryType(
+      defaultType === 'income' && canAddIncome
+        ? 'income'
+        : canAddExpense
+          ? 'expense'
+          : 'income'
+    );
+  }, [open, defaultType, canAddIncome, canAddExpense]);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);

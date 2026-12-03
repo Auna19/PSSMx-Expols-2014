@@ -13,7 +13,14 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { amount, effective_date, description, supporting_document_url, correction_reason } = body;
+    const {
+      amount,
+      effective_date,
+      description,
+      supporting_document_url,
+      correction_reason,
+      correction_mode,
+    } = body;
     const numericAmount = Number(amount);
 
     if (Number.isNaN(numericAmount) || numericAmount < 0) {
@@ -47,11 +54,16 @@ export async function POST(request) {
         );
       }
 
+      const finalAmount =
+        correction_mode === 'add'
+          ? Number(existing.amount || 0) + numericAmount
+          : numericAmount;
+
       const { data: updated, error: updErr } = await admin
         .from('opening_balances')
         .update({
           previous_amount: existing.amount,
-          amount: numericAmount,
+          amount: finalAmount,
           effective_date,
           description: description?.trim() || existing.description,
           supporting_document_url: supporting_document_url || existing.supporting_document_url,
@@ -74,7 +86,9 @@ export async function POST(request) {
         entity_id: existing.id,
         details: {
           previous_amount: existing.amount,
-          new_amount: numericAmount,
+          entered_amount: numericAmount,
+          correction_mode: correction_mode === 'add' ? 'add' : 'replace',
+          new_amount: finalAmount,
           reason: correction_reason.trim(),
           effective_date,
         },
