@@ -94,6 +94,11 @@ export default function AdminOverviewPage() {
     { label: 'Active Members', value: stats.activeMembers, icon: Shield },
     { label: 'Suspended Members', value: stats.suspendedMembers, icon: UserX },
     {
+      label: 'Opening Balance',
+      value: formatNaira(stats.fin?.opening_balance),
+      icon: Landmark,
+    },
+    {
       label: 'Total Approved Contributions',
       value: formatNaira(stats.fin?.monthly_contribution_income),
       icon: Wallet,
@@ -156,8 +161,8 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* 9 Overview Metrics */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* 10 Overview Metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
