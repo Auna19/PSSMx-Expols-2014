@@ -1,8 +1,25 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function GET(request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`invite-check:${ip}`, { limit: 25, windowMs: 5 * 60_000 });
+    if (!rl.allowed) {
+      await reportSecurityEvent({
+        event: 'invitation_token_bruteforce_attempt',
+        severity: 'warning',
+        ip,
+        path: '/api/auth/validate-invitation',
+      });
+      return NextResponse.json(
+        { error: 'Too many verification attempts. Please wait a few minutes.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const token = String(searchParams.get('token') || '').trim();
 

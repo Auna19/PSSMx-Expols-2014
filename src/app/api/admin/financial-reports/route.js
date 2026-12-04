@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
 import { MONTH_NAMES, MONTHLY_DUES_AMOUNT } from '@/lib/constants';
+import { getClientIp } from '@/lib/rate-limit';
+import { reportSecurityEvent } from '@/lib/security-alerts';
 
 function formatMonthLabel(year, month) {
   const name = MONTH_NAMES[(Number(month) || 1) - 1] || `Month ${month}`;
@@ -30,11 +32,19 @@ function getMonthBounds(dateObj) {
 
 export async function GET(request) {
   try {
+    const ip = getClientIp(request);
     const actor = await getAuthenticatedActor();
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     if (!canPerform(actor, 'view_financial_reports')) {
+      await reportSecurityEvent({
+        event: 'unauthorized_financial_report_access',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/financial-reports',
+        actorId: actor.profile.id,
+      });
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 

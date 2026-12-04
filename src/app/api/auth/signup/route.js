@@ -1,8 +1,26 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function POST(request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`signup:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
+    if (!rl.allowed) {
+      await reportSecurityEvent({
+        event: 'signup_rate_limit_exceeded',
+        severity: 'warning',
+        ip,
+        path: '/api/auth/signup',
+        details: { retryAfterSeconds: rl.retryAfterSeconds },
+      });
+      return NextResponse.json(
+        { error: 'Too many signup attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const {
       first_name,

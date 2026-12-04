@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
+import { getClientIp } from '@/lib/rate-limit';
+import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function POST(request) {
   try {
+    const ip = getClientIp(request);
     const actor = await getAuthenticatedActor();
     if (!actor) {
+      await reportSecurityEvent({
+        event: 'unauthorized_member_action_probe',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/members/action',
+      });
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -215,6 +224,15 @@ export async function POST(request) {
         }),
       ]);
 
+      await reportSecurityEvent({
+        event: 'member_account_deleted',
+        severity: 'critical',
+        ip,
+        path: '/api/admin/members/action',
+        actorId: actor.profile.id,
+        details: { target_profile_id: profile_id, reason: cleanReason },
+      });
+
       return NextResponse.json({ success: true, account_status: 'deleted' });
     }
 
@@ -242,6 +260,15 @@ export async function POST(request) {
         entity_type: 'user_role',
         entity_id: profile_id,
         details: { permissions: nextPerms },
+      });
+
+      await reportSecurityEvent({
+        event: 'member_permissions_updated',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/members/action',
+        actorId: actor.profile.id,
+        details: { target_profile_id: profile_id, permissions: nextPerms },
       });
 
       return NextResponse.json({ success: true, permissions: nextPerms });

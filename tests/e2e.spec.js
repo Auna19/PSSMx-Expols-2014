@@ -133,4 +133,24 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     const swRes = await request.get('/sw.js');
     expect(swRes.status()).toBe(200);
   });
+
+  test('Security headers and unauthenticated admin API protections are active', async ({ request }) => {
+    const homeRes = await request.get('/');
+    expect(homeRes.headers()['x-frame-options']).toBe('DENY');
+    expect(homeRes.headers()['x-content-type-options']).toBe('nosniff');
+    expect(homeRes.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(homeRes.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+
+    const protectedEndpoints = [
+      { method: 'get', url: '/api/admin/invitations', expected: 401 },
+      { method: 'post', url: '/api/admin/opening-balance', expected: 403 },
+      { method: 'post', url: '/api/admin/financial-entry', expected: 403 },
+      { method: 'post', url: '/api/admin/create-member', expected: 401 },
+      { method: 'post', url: '/api/admin/members/action', expected: 401 },
+    ];
+    for (const ep of protectedEndpoints) {
+      const r = await request[ep.method](ep.url, { data: {} });
+      expect(r.status()).toBe(ep.expected);
+    }
+  });
 });

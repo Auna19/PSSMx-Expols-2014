@@ -1,11 +1,21 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
+import { getClientIp } from '@/lib/rate-limit';
+import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function POST(request) {
   try {
+    const ip = getClientIp(request);
     const actor = await getAuthenticatedActor();
     if (!canPerform(actor, 'set_opening_balance')) {
+      await reportSecurityEvent({
+        event: 'unauthorized_opening_balance_probe',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/opening-balance',
+        actorId: actor?.profile?.id || null,
+      });
       return NextResponse.json(
         { error: 'Unauthorized: only Super Admin or an authorised Finance Officer can set opening balance.' },
         { status: 403 }
@@ -91,6 +101,19 @@ export async function POST(request) {
           new_amount: finalAmount,
           reason: correction_reason.trim(),
           effective_date,
+        },
+      });
+
+      await reportSecurityEvent({
+        event: 'opening_balance_corrected',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/opening-balance',
+        actorId: actor.profile.id,
+        details: {
+          previous_amount: existing.amount,
+          new_amount: finalAmount,
+          reason: correction_reason.trim(),
         },
       });
 

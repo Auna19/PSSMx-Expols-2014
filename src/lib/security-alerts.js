@@ -1,0 +1,84 @@
+import { createAdminClient } from './supabase/admin';
+import { sendTransactionalEmail } from './mailer';
+
+const SECURITY_ALERT_EMAIL =
+  process.env.SECURITY_ALERT_EMAIL || 'policesecondaryschool01@gmail.com';
+
+/**
+ * Records a security event in audit_logs, notifies the Super Admin in-app,
+ * and emails SECURITY_ALERT_EMAIL when transactional email is configured.
+ */
+export async function reportSecurityEvent({
+  event,
+  severity = 'warning', // 'info' | 'warning' | 'critical'
+  ip = 'unknown',
+  path = '',
+  actorId = null,
+  details = {},
+}) {
+  try {
+    const admin = createAdminClient();
+    const timestamp = new Date().toISOString();
+
+    // 1. Persist to audit_logs
+    await admin.from('audit_logs').insert({
+      actor_id: actorId,
+      action: `security_${event}`,
+      entity_type: 'security_alert',
+      details: {
+        severity,
+        ip,
+        path,
+        timestamp,
+        ...details,
+      },
+    });
+
+    // 2. Notify Super Admin(s) in-app so alerts are always visible in the portal
+    const { data: superAdmins } = await admin
+      .from('user_roles')
+      .select('profile_id')
+      .eq('role', 'super_admin');
+
+    if (superAdmins?.length) {
+      await admin.from('notifications').insert(
+        superAdmins.map((sa) => ({
+          recipient_id: sa.profile_id,
+          type: 'security_alert',
+          title: `Security Alert (${severity.toUpperCase()})`,
+          message: `${event.replace(/_/g, ' ')} on ${path || 'platform'} from ${ip}`,
+          link: '/admin',
+        }))
+      );
+    }
+
+    // 3. Send email alert to policesecondaryschool01@gmail.com (for warning/critical)
+    if (severity !== 'info') {
+      const html = `
+        <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;border:1px solid #E2E8F0;background:#FFFFFF;">
+          <div style="background:#0F2342;padding:20px 24px;color:#FFFFFF;">
+            <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#E5B249;">
+              PSSMx Expols Security Monitor
+            </p>
+            <h2 style="margin:6px 0 0;font-size:18px;">Security Alert: ${event.replace(/_/g, ' ')}</h2>
+          </div>
+          <div style="padding:24px;font-size:13px;line-height:20px;color:#334155;">
+            <p><strong>Severity:</strong> ${severity.toUpperCase()}</p>
+            <p><strong>Route / Path:</strong> ${path || 'N/A'}</p>
+            <p><strong>Source IP:</strong> ${ip}</p>
+            <p><strong>Timestamp:</strong> ${timestamp}</p>
+            <p><strong>Details:</strong></p>
+            <pre style="background:#F8FAFC;padding:12px;border:1px solid #E2E8F0;overflow:auto;font-size:12px;">${JSON.stringify(details, null, 2)}</pre>
+          </div>
+        </div>
+      `;
+      await sendTransactionalEmail({
+        to: SECURITY_ALERT_EMAIL,
+        subject: `[PSSMx Security ${severity.toUpperCase()}] ${event.replace(/_/g, ' ')}`,
+        html,
+      });
+    }
+  } catch {
+    // Never throw from security telemetry so primary request handling stays resilient
+  }
+}
