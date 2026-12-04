@@ -122,4 +122,15 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     const res = await request.get('/api/admin/financial-reports?defaultLatest=true');
     expect(res.status()).toBe(401);
   });
+
+  test('PWA manifest and service worker are served properly', async ({ request }) => {
+    const manifestRes = await request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = await manifestRes.json();
+    expect(manifest.short_name).toBe('PSSMx Expols');
+    expect(manifest.display).toBe('standalone');
+
+    const swRes = await request.get('/sw.js');
+    expect(swRes.status()).toBe(200);
+  });
 });
