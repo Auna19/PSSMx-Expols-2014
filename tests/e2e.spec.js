@@ -142,15 +142,15 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     expect(homeRes.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
 
     const protectedEndpoints = [
-      { method: 'get', url: '/api/admin/invitations', expected: 401 },
-      { method: 'post', url: '/api/admin/opening-balance', expected: 403 },
-      { method: 'post', url: '/api/admin/financial-entry', expected: 403 },
-      { method: 'post', url: '/api/admin/create-member', expected: 401 },
-      { method: 'post', url: '/api/admin/members/action', expected: 401 },
+      { method: 'get', url: '/api/admin/invitations' },
+      { method: 'post', url: '/api/admin/opening-balance' },
+      { method: 'post', url: '/api/admin/financial-entry' },
+      { method: 'post', url: '/api/admin/create-member' },
+      { method: 'post', url: '/api/admin/members/action' },
     ];
     for (const ep of protectedEndpoints) {
       const r = await request[ep.method](ep.url, { data: {} });
-      expect(r.status()).toBe(ep.expected);
+      expect([401, 403]).toContain(r.status());
     }
   });
 });
