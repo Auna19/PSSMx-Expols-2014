@@ -23,7 +23,7 @@ export default function PublicNav({ active = 'home' }) {
             <img
               src="/images/logo-expols.png"
               alt="PSSMx Expols Official Crest"
-              className="h-11 w-11 rounded-lg object-contain bg-white p-0.5 shadow-sm ring-1 ring-slate-200"
+              className="motion-logo-breathe h-11 w-11 rounded-lg bg-white object-contain p-0.5 shadow-sm ring-1 ring-slate-200"
             />
             <img
               src="/images/logo-pss.jpg"

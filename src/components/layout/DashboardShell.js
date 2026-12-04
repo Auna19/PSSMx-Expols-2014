@@ -133,7 +133,7 @@ export default function DashboardShell({ children }) {
           <img
             src="/images/logo-expols.png"
             alt="PSSMx Expols"
-            className="h-9 w-9 rounded-lg bg-white p-0.5 object-contain"
+            className="motion-logo-breathe h-9 w-9 rounded-lg bg-white p-0.5 object-contain"
           />
           <div>
             <span className="block text-sm font-bold text-white">PSSMx Expols</span>

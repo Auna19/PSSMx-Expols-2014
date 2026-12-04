@@ -182,6 +182,38 @@
   animation: motionShimmer 1.6s ease-in-out infinite;
 }
 
+@keyframes motionLogoBreathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 4px 10px rgba(212, 155, 40, 0.2));
+  }
+  50% {
+    transform: translateY(-6px) scale(1.06);
+    filter: drop-shadow(0 10px 22px rgba(212, 155, 40, 0.45));
+  }
+}
+
+@keyframes motionLogoRing {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.9;
+  }
+}
+
+.motion-logo-breathe {
+  animation: motionLogoBreathe 2.4s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.motion-logo-ring {
+  animation: motionLogoRing 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 /* Accessibility: Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -191,7 +223,9 @@
   .motion-fade-up,
   .motion-fade-in,
   .motion-scale-in,
-  .motion-skeleton {
+  .motion-skeleton,
+  .motion-logo-breathe,
+  .motion-logo-ring {
     animation: none !important;
   }
 

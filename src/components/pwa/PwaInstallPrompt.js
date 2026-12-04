@@ -58,7 +58,7 @@ export default function PwaInstallPrompt() {
         <img
           src="/icons/icon-192x192.png"
           alt="PSSMx Expols"
-          className="h-10 w-10 shrink-0 rounded-xl border border-white/15 object-contain"
+          className="motion-logo-breathe h-10 w-10 shrink-0 rounded-xl border border-white/15 object-contain"
         />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-white">Install PSSMx Expols App</p>
