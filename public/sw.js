@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pssmx-expols-v2';
+const CACHE_NAME = 'pssmx-expols-v3';
 const STATIC_ASSETS = ['/images/logo-expols.png', '/icons/icon-192x192.png', '/icons/icon-512x512.png'];
 
 self.addEventListener('install', (event) => {

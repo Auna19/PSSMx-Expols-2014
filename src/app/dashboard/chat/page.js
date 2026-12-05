@@ -1019,9 +1019,9 @@ export default function CommunityChatPage() {
                         );
                       })}
 
-                    <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px]">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px]">
                       {!m.is_deleted ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setReplyTo(m)}
