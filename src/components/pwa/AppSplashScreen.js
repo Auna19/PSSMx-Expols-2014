@@ -31,7 +31,7 @@ export default function AppSplashScreen() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-navy-950 text-white transition-opacity duration-400 pointer-events-none ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-navy-950 text-white transition-opacity duration-400 pointer-events-none ${
         phase === 'fading' ? 'opacity-0' : 'opacity-100'
       }`}
     >
