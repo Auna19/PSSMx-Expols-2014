@@ -6,12 +6,16 @@ import {
   FileText,
   Hash,
   MessageCircle,
+  Mic,
   Paperclip,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Reply,
   Search,
   Send,
+  Square,
   Trash2,
   UserPlus,
   Users,
@@ -72,9 +76,20 @@ export default function CommunityChatPage() {
   const [alumniSearch, setAlumniSearch] = useState('');
   const [dmBusy, setDmBusy] = useState(false);
 
+  // Voice note recording state
+  const [recordingState, setRecordingState] = useState('idle'); // 'idle' | 'recording' | 'paused' | 'recorded'
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [voiceBlob, setVoiceBlob] = useState(null);
+  const [voiceUrl, setVoiceUrl] = useState('');
+  const [voiceMimeType, setVoiceMimeType] = useState('audio/webm');
+
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
   const loadMessagesRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
 
   const loadChannelsAndDms = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
@@ -203,7 +218,7 @@ export default function CommunityChatPage() {
       }));
 
       setMessages(hydrated);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }), 80);
 
       await supabase.from('chat_group_members').upsert(
         {
@@ -323,22 +338,150 @@ export default function CommunityChatPage() {
     setAttachError('');
   };
 
+  const stopMicTracks = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+  };
+
+  const cancelRecording = () => {
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.onstop = null;
+        mediaRecorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
+    stopMicTracks();
+    if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+    chunksRef.current = [];
+    setVoiceBlob(null);
+    setVoiceUrl('');
+    setRecordSeconds(0);
+    setRecordingState('idle');
+  };
+
+  const startRecording = async () => {
+    if (typeof window === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+      toast.error('Voice recording is not supported on this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      const supportedType = candidates.find(
+        (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)
+      );
+      const mime = supportedType || 'audio/webm';
+      setVoiceMimeType(mime);
+
+      const recorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      chunksRef.current = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: mime });
+        if (blob.size > 0) {
+          setVoiceBlob(blob);
+          setVoiceUrl(URL.createObjectURL(blob));
+          setRecordingState('recorded');
+        } else {
+          setRecordingState('idle');
+        }
+        stopMicTracks();
+      };
+
+      recorder.start(250);
+      setRecordSeconds(0);
+      setRecordingState('recording');
+      timerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      stopMicTracks();
+      toast.error(err?.message || 'Microphone permission denied.');
+    }
+  };
+
+  const pauseOrResumeRecording = () => {
+    const rec = mediaRecorderRef.current;
+    if (!rec) return;
+    if (rec.state === 'recording' && typeof rec.pause === 'function') {
+      rec.pause();
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setRecordingState('paused');
+    } else if (rec.state === 'paused' && typeof rec.resume === 'function') {
+      rec.resume();
+      timerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+      setRecordingState('recording');
+    }
+  };
+
+  const stopRecording = () => {
+    const rec = mediaRecorderRef.current;
+    if (!rec || rec.state === 'inactive') return;
+    rec.stop();
+  };
+
+  useEffect(() => {
+    return () => {
+      stopMicTracks();
+    };
+  }, []);
+
   const handleSend = async (e) => {
     e.preventDefault();
-    if ((!text.trim() && !attachment) || !activeGroup?.id || !profile?.id) return;
+    if ((!text.trim() && !attachment && !voiceBlob) || !activeGroup?.id || !profile?.id) return;
 
     setSending(true);
     try {
       const supabase = createClient();
 
-      // Upload attachment FIRST so image is ready before Realtime notifies listeners
+      // Prepare file to upload (either attachment or recorded voice note)
+      let fileToUpload = attachment;
+      if (!fileToUpload && voiceBlob) {
+        const ext = voiceMimeType.includes('mp4')
+          ? 'm4a'
+          : voiceMimeType.includes('ogg')
+            ? 'ogg'
+            : 'webm';
+        fileToUpload = new File([voiceBlob], `Voice-Note-${Date.now()}.${ext}`, {
+          type: voiceMimeType,
+        });
+      }
+
+      // Upload attachment FIRST so media is ready before Realtime notifies listeners
       let uploadedPath = null;
-      if (attachment) {
-        const safeName = attachment.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      if (fileToUpload) {
+        const safeName = fileToUpload.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         const path = `${activeGroup.id}/${Date.now()}-${safeName}`;
         const { error: upErr } = await supabase.storage
           .from('chat-attachments')
-          .upload(path, attachment);
+          .upload(path, fileToUpload);
 
         if (upErr) {
           toast.error(upErr.message || 'Could not upload attachment.');
@@ -365,13 +508,13 @@ export default function CommunityChatPage() {
         return;
       }
 
-      if (uploadedPath && attachment) {
+      if (uploadedPath && fileToUpload) {
         const { error: attErr } = await supabase.from('message_attachments').insert({
           message_id: msg.id,
           file_url: uploadedPath,
-          file_name: attachment.name,
-          file_type: attachment.type || 'application/octet-stream',
-          file_size: attachment.size,
+          file_name: fileToUpload.name,
+          file_type: fileToUpload.type || 'application/octet-stream',
+          file_size: fileToUpload.size,
         });
         if (attErr) {
           toast.error(attErr.message || 'Message sent, but attachment link failed.');
@@ -384,12 +527,15 @@ export default function CommunityChatPage() {
         body: JSON.stringify({
           kind: 'chat',
           group_id: activeGroup.id,
-          message: text.trim() || (attachment ? `Shared ${attachment.name}` : 'New message'),
+          message:
+            text.trim() ||
+            (voiceBlob ? 'Sent a voice note' : attachment ? `Shared ${attachment.name}` : 'New message'),
         }),
       }).catch(() => {});
 
       setText('');
       clearAttachment();
+      if (voiceBlob) cancelRecording();
       setReplyTo(null);
       await loadMessagesRef.current?.();
     } catch (err) {
@@ -400,13 +546,24 @@ export default function CommunityChatPage() {
 
   const handleDeleteMessage = async () => {
     if (!deleteMsgTarget) return;
-    const supabase = createClient();
-    await supabase
-      .from('messages')
-      .update({ is_deleted: true, content: 'This message was removed by moderation.' })
-      .eq('id', deleteMsgTarget.id);
+    const targetId = deleteMsgTarget.id;
+    const res = await fetch(`/api/chat/message?id=${encodeURIComponent(targetId)}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
     setDeleteMsgTarget(null);
-    toast.info('Message removed.');
+    if (!res.ok) {
+      toast.error(json.error || 'Could not delete message.');
+      return;
+    }
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === targetId
+          ? { ...m, is_deleted: true, content: 'This message was removed.', attachments: [] }
+          : m
+      )
+    );
+    toast.info('This message was removed.');
     await loadMessagesRef.current?.();
   };
 
@@ -547,9 +704,9 @@ export default function CommunityChatPage() {
     : activeGroup?.description || '';
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-row">
+    <div className="flex h-[calc(100dvh-7.5rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-row">
       {/* Left Sidebar: Community Channels + Direct Messages */}
-      <div className="flex w-full flex-col border-b border-slate-200 bg-slate-50/70 lg:w-76 lg:border-b-0 lg:border-r">
+      <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 lg:w-76 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-navy-900">
             Community Channels
@@ -700,9 +857,9 @@ export default function CommunityChatPage() {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div>
               <h3 className="text-sm font-bold text-navy-900">{activeHeaderTitle}</h3>
@@ -783,45 +940,58 @@ export default function CommunityChatPage() {
                       </div>
                     )}
 
-                    {m.content && (
+                    {(m.is_deleted || m.content) && (
                       <p className={`whitespace-pre-wrap text-xs leading-relaxed ${m.is_deleted ? 'italic opacity-70' : ''}`}>
-                        {m.content}
+                        {m.is_deleted ? 'This message was removed.' : m.content}
                       </p>
                     )}
 
-                    {(m.attachments || []).map((att) => {
-                      const imgSrc = att.resolved_url || att.file_url;
-                      const isImage =
-                        att.file_type?.startsWith('image/') ||
-                        /\.(png|jpe?g|gif|webp)$/i.test(att.file_name || '');
-                      return (
-                        <div key={att.id} className="mt-2">
-                          {isImage ? (
-                            <button
-                              type="button"
-                              onClick={() => setLightboxImage({ src: imgSrc, name: att.file_name })}
-                              className="block overflow-hidden rounded-xl border border-black/10 bg-black/5"
-                            >
-                              <img
-                                src={imgSrc}
-                                alt={att.file_name || 'Chat image'}
-                                className="max-h-60 min-w-[140px] w-auto object-contain"
-                              />
-                            </button>
-                          ) : (
-                            <a
-                              href={imgSrc}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
-                            >
-                              <FileText className="h-4 w-4" />
-                              <span>{att.file_name}</span>
-                            </a>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {!m.is_deleted &&
+                      (m.attachments || []).map((att) => {
+                        const attSrc = att.resolved_url || att.file_url;
+                        const isImage =
+                          att.file_type?.startsWith('image/') ||
+                          /\.(png|jpe?g|gif|webp)$/i.test(att.file_name || '');
+                        const isAudio =
+                          att.file_type?.startsWith('audio/') ||
+                          /\.(webm|ogg|m4a|mp3|wav)$/i.test(att.file_name || '');
+                        return (
+                          <div key={att.id} className="mt-2">
+                            {isImage ? (
+                              <button
+                                type="button"
+                                onClick={() => setLightboxImage({ src: attSrc, name: att.file_name })}
+                                className="block overflow-hidden rounded-xl border border-black/10 bg-black/5"
+                              >
+                                <img
+                                  src={attSrc}
+                                  alt={att.file_name || 'Chat image'}
+                                  className="max-h-60 min-w-[140px] w-auto object-contain"
+                                />
+                              </button>
+                            ) : isAudio ? (
+                              <div className="rounded-xl bg-black/10 p-1.5">
+                                <audio
+                                  controls
+                                  preload="metadata"
+                                  src={attSrc}
+                                  className="h-9 w-52 max-w-full sm:w-64"
+                                />
+                              </div>
+                            ) : (
+                              <a
+                                href={attSrc}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
+                              >
+                                <FileText className="h-4 w-4" />
+                                <span>{att.file_name}</span>
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })}
 
                     <div className="mt-1.5 flex items-center justify-end gap-2 text-[10px] opacity-70">
                       <span>{formatDateTime(m.created_at)}</span>
@@ -829,7 +999,7 @@ export default function CommunityChatPage() {
                     </div>
 
                     {!m.is_deleted && (
-                      <div className="absolute -top-3 right-2 hidden gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm group-hover:flex">
+                      <div className="absolute -top-3 right-2 flex gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm sm:hidden sm:group-hover:flex">
                         <button
                           type="button"
                           onClick={() => setReplyTo(m)}
@@ -866,7 +1036,7 @@ export default function CommunityChatPage() {
         )}
 
         {/* Composer */}
-        <form onSubmit={handleSend} className="border-t border-slate-200 bg-white p-3">
+        <form onSubmit={handleSend} className="shrink-0 border-t border-slate-200 bg-white p-3">
           {replyTo && (
             <div className="mb-2 flex items-center justify-between rounded-xl bg-slate-100 px-3 py-1.5 text-xs">
               <span className="truncate text-slate-600">
@@ -901,6 +1071,81 @@ export default function CommunityChatPage() {
 
           {attachError && <p className="mb-2 text-xs text-rose-600">{attachError}</p>}
 
+          {/* Voice Note Recorder / Preview Bar */}
+          {recordingState !== 'idle' && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy-900/15 bg-navy-900/5 px-3 py-2 text-xs">
+              {(recordingState === 'recording' || recordingState === 'paused') ? (
+                <>
+                  <div className="flex items-center gap-2 font-semibold text-navy-900">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        recordingState === 'recording' ? 'animate-pulse bg-rose-600' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span>
+                      {recordingState === 'recording' ? 'Recording' : 'Paused'} &bull;{' '}
+                      {String(Math.floor(recordSeconds / 60)).padStart(2, '0')}:
+                      {String(recordSeconds % 60).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={pauseOrResumeRecording}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-navy-900 hover:bg-slate-50"
+                    >
+                      {recordingState === 'recording' ? (
+                        <>
+                          <Pause className="h-3.5 w-3.5" />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3.5 w-3.5" />
+                          <span>Resume</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-navy-800"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      <span>Stop</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelRecording}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-1 items-center gap-2 min-w-0">
+                    <audio controls src={voiceUrl} className="h-8 w-48 max-w-full sm:w-60" />
+                    <span className="text-[11px] font-semibold text-navy-900">
+                      Voice Note ({String(Math.floor(recordSeconds / 60)).padStart(2, '0')}:
+                      {String(recordSeconds % 60).padStart(2, '0')})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={cancelRecording}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Discard</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-2">
             <label
               title="Attach image or PDF (max 300 KB)"
@@ -914,6 +1159,16 @@ export default function CommunityChatPage() {
                 className="hidden"
               />
             </label>
+            {recordingState === 'idle' && (
+              <button
+                type="button"
+                onClick={startRecording}
+                title="Record Voice Note"
+                className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50 hover:text-navy-900"
+              >
+                <Mic className="h-4 w-4" />
+              </button>
+            )}
             <UploadInfoHint text="Required size: max 300 KB. Accepted: Image, PDF, or Document." />
             <input
               type="text"
