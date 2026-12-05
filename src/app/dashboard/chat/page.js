@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCheck,
   FileText,
   Hash,
+  MessageCircle,
   Paperclip,
+  Pencil,
   Plus,
   Reply,
   Search,
   Send,
   Trash2,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -22,52 +25,124 @@ import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 
+function extractChatStoragePath(fileUrl) {
+  if (!fileUrl) return null;
+  if (!fileUrl.startsWith('http')) return fileUrl;
+  const marker = '/chat-attachments/';
+  const idx = fileUrl.indexOf(marker);
+  if (idx === -1) return null;
+  const after = fileUrl.slice(idx + marker.length);
+  return after.split('?')[0];
+}
+
 export default function CommunityChatPage() {
   const { profile, role } = useProfile();
   const toast = useToast();
   const isAdmin = ['super_admin', 'admin'].includes(role);
+  const isSuperAdmin = role === 'super_admin';
 
   const [groups, setGroups] = useState([]);
+  const [dmThreads, setDmThreads] = useState([]);
   const [activeGroup, setActiveGroup] = useState(null);
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [typingUsers, setTypingUsers] = useState({});
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState(null);
+  const [attachmentPreview, setAttachmentPreview] = useState('');
   const [attachError, setAttachError] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sending, setSending] = useState(false);
   const [deleteMsgTarget, setDeleteMsgTarget] = useState(null);
+  const [lightboxImage, setLightboxImage] = useState(null);
 
-  // Admin new group modal
-  const [newGroupOpen, setNewGroupOpen] = useState(false);
-  const [newGroupName, setNewGroupName] = useState('');
-  const [newGroupType, setNewGroupType] = useState('custom');
-  const [newGroupDesc, setNewGroupDesc] = useState('');
+  // Admin create / edit channel modal
+  const [channelModalOpen, setChannelModalOpen] = useState(false);
+  const [editingChannel, setEditingChannel] = useState(null);
+  const [channelName, setChannelName] = useState('');
+  const [channelType, setChannelType] = useState('custom');
+  const [channelDesc, setChannelDesc] = useState('');
+  const [channelBusy, setChannelBusy] = useState(false);
+  const [deleteChannelTarget, setDeleteChannelTarget] = useState(null);
+
+  // Direct Message picker modal
+  const [dmPickerOpen, setDmPickerOpen] = useState(false);
+  const [alumniList, setAlumniList] = useState([]);
+  const [alumniSearch, setAlumniSearch] = useState('');
+  const [dmBusy, setDmBusy] = useState(false);
 
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
+  const loadMessagesRef = useRef(null);
+
+  const loadChannelsAndDms = useCallback(async () => {
+    if (!isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const [groupsRes, dmRes] = await Promise.all([
+      supabase
+        .from('chat_groups')
+        .select('*')
+        .eq('is_direct', false)
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: true }),
+      fetch('/api/chat/dm').then((r) => (r.ok ? r.json() : { threads: [] })).catch(() => ({ threads: [] })),
+    ]);
+
+    const channelList = groupsRes.data || [];
+    const threadsList = dmRes.threads || [];
+    setGroups(channelList);
+    setDmThreads(threadsList);
+
+    return { channelList, threadsList };
+  }, []);
+
+  const openDirectMessage = useCallback(
+    async (targetProfileId) => {
+      if (!targetProfileId || targetProfileId === profile?.id) return;
+      setDmBusy(true);
+      try {
+        const res = await fetch('/api/chat/dm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target_profile_id: targetProfileId }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          toast.error(json.error || 'Could not open direct message.');
+          return;
+        }
+        const thread = json.thread;
+        setDmThreads((prev) => {
+          const exists = prev.some((t) => t.id === thread.id);
+          return exists ? prev : [thread, ...prev];
+        });
+        setActiveGroup(thread);
+        setDmPickerOpen(false);
+      } finally {
+        setDmBusy(false);
+      }
+    },
+    [profile?.id, toast]
+  );
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    const supabase = createClient();
-
-    const loadGroups = async () => {
-      const { data } = await supabase
-        .from('chat_groups')
-        .select('*')
-        .order('is_default', { ascending: false })
-        .order('created_at', { ascending: true });
-      const list = data || [];
-      setGroups(list);
-      if (list.length > 0 && !activeGroup) {
-        setActiveGroup(list[0]);
+    loadChannelsAndDms().then((res) => {
+      if (!res) return;
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const dmTarget = params.get('dm');
+        if (dmTarget && profile?.id) {
+          openDirectMessage(dmTarget);
+          return;
+        }
       }
-    };
-
-    loadGroups();
-  }, []);
+      if (res.channelList.length > 0 && !activeGroup) {
+        setActiveGroup(res.channelList[0]);
+      }
+    });
+  }, [loadChannelsAndDms, profile?.id]);
 
   useEffect(() => {
     if (!activeGroup?.id || !profile?.id || !isSupabaseConfigured()) return;
@@ -84,10 +159,44 @@ export default function CommunityChatPage() {
         .eq('group_id', activeGroup.id)
         .order('created_at', { ascending: true })
         .limit(150);
-      setMessages(data || []);
+
+      const rawMsgs = data || [];
+      // Always generate fresh signed URLs for chat-attachments so images load reliably on web & Android
+      const pathsToSign = new Set();
+      for (const m of rawMsgs) {
+        for (const att of m.attachments || []) {
+          const path = extractChatStoragePath(att.file_url);
+          if (path) pathsToSign.add(path);
+        }
+      }
+
+      const signedMap = new Map();
+      if (pathsToSign.size > 0) {
+        const pathArr = Array.from(pathsToSign);
+        const { data: signedList } = await supabase.storage
+          .from('chat-attachments')
+          .createSignedUrls(pathArr, 3600);
+        for (const item of signedList || []) {
+          if (item.path && item.signedUrl) {
+            signedMap.set(item.path, item.signedUrl);
+          }
+        }
+      }
+
+      const hydrated = rawMsgs.map((m) => ({
+        ...m,
+        attachments: (m.attachments || []).map((att) => {
+          const path = extractChatStoragePath(att.file_url);
+          return {
+            ...att,
+            resolved_url: (path && signedMap.get(path)) || att.file_url,
+          };
+        }),
+      }));
+
+      setMessages(hydrated);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
 
-      // Update read receipt
       await supabase.from('chat_group_members').upsert(
         {
           group_id: activeGroup.id,
@@ -98,6 +207,7 @@ export default function CommunityChatPage() {
       );
     };
 
+    loadMessagesRef.current = loadMessages;
     loadMessages();
 
     const channel = supabase
@@ -111,6 +221,17 @@ export default function CommunityChatPage() {
           schema: 'public',
           table: 'messages',
           filter: `group_id=eq.${activeGroup.id}`,
+        },
+        () => {
+          loadMessages();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'message_attachments',
         },
         () => {
           loadMessages();
@@ -170,6 +291,30 @@ export default function CommunityChatPage() {
     });
   };
 
+  const handleSelectAttachment = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const check = validateUploadFile(f, 'Attachment');
+    if (!check.valid) {
+      setAttachError(check.error);
+      e.target.value = '';
+      return;
+    }
+    setAttachError('');
+    setAttachment(f);
+    if (f.type?.startsWith('image/')) {
+      setAttachmentPreview(URL.createObjectURL(f));
+    } else {
+      setAttachmentPreview('');
+    }
+  };
+
+  const clearAttachment = () => {
+    setAttachment(null);
+    setAttachmentPreview('');
+    setAttachError('');
+  };
+
   const handleSend = async (e) => {
     e.preventDefault();
     if ((!text.trim() && !attachment) || !activeGroup?.id || !profile?.id) return;
@@ -177,6 +322,24 @@ export default function CommunityChatPage() {
     setSending(true);
     try {
       const supabase = createClient();
+
+      // Upload attachment FIRST so image is ready before Realtime notifies listeners
+      let uploadedPath = null;
+      if (attachment) {
+        const safeName = attachment.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `${activeGroup.id}/${Date.now()}-${safeName}`;
+        const { error: upErr } = await supabase.storage
+          .from('chat-attachments')
+          .upload(path, attachment);
+
+        if (upErr) {
+          toast.error(upErr.message || 'Could not upload attachment.');
+          setSending(false);
+          return;
+        }
+        uploadedPath = path;
+      }
+
       const { data: msg, error } = await supabase
         .from('messages')
         .insert({
@@ -188,45 +351,41 @@ export default function CommunityChatPage() {
         .select('id')
         .single();
 
-      if (!error && msg && attachment) {
-        const ext = attachment.name.split('.').pop();
-        const path = `${activeGroup.id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from('chat-attachments')
-          .upload(path, attachment);
+      if (error || !msg) {
+        toast.error(error?.message || 'Could not send message.');
+        setSending(false);
+        return;
+      }
 
-        if (!upErr) {
-          const { data: signed } = await supabase.storage
-            .from('chat-attachments')
-            .createSignedUrl(path, 60 * 60 * 24 * 365);
-
-          await supabase.from('message_attachments').insert({
-            message_id: msg.id,
-            file_url: signed?.signedUrl || path,
-            file_name: attachment.name,
-            file_type: attachment.type || 'application/octet-stream',
-            file_size: attachment.size,
-          });
+      if (uploadedPath && attachment) {
+        const { error: attErr } = await supabase.from('message_attachments').insert({
+          message_id: msg.id,
+          file_url: uploadedPath,
+          file_name: attachment.name,
+          file_type: attachment.type || 'application/octet-stream',
+          file_size: attachment.size,
+        });
+        if (attErr) {
+          toast.error(attErr.message || 'Message sent, but attachment link failed.');
         }
       }
 
-      if (!error && msg) {
-        fetch('/api/push/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            kind: 'chat',
-            group_id: activeGroup.id,
-            message: text.trim() || (attachment ? `Shared ${attachment.name}` : 'New message'),
-          }),
-        }).catch(() => {});
-      }
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'chat',
+          group_id: activeGroup.id,
+          message: text.trim() || (attachment ? `Shared ${attachment.name}` : 'New message'),
+        }),
+      }).catch(() => {});
 
       setText('');
-      setAttachment(null);
+      clearAttachment();
       setReplyTo(null);
-    } catch {
-      // handled gracefully
+      await loadMessagesRef.current?.();
+    } catch (err) {
+      toast.error(err.message || 'Failed to send message.');
     }
     setSending(false);
   };
@@ -240,32 +399,127 @@ export default function CommunityChatPage() {
       .eq('id', deleteMsgTarget.id);
     setDeleteMsgTarget(null);
     toast.info('Message removed.');
+    await loadMessagesRef.current?.();
   };
 
-  const handleCreateGroup = async (e) => {
+  const openCreateChannelModal = () => {
+    setEditingChannel(null);
+    setChannelName('');
+    setChannelType('custom');
+    setChannelDesc('');
+    setChannelModalOpen(true);
+  };
+
+  const openEditChannelModal = (g) => {
+    setEditingChannel(g);
+    setChannelName(g.name || '');
+    setChannelType(g.group_type || 'custom');
+    setChannelDesc(g.description || '');
+    setChannelModalOpen(true);
+  };
+
+  const handleSaveChannel = async (e) => {
     e.preventDefault();
-    if (!newGroupName.trim()) return;
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('chat_groups')
-      .insert({
-        name: newGroupName.trim(),
-        description: newGroupDesc.trim(),
-        group_type: newGroupType,
-        created_by: profile?.id,
-      })
-      .select()
-      .single();
+    if (!channelName.trim()) return;
+    setChannelBusy(true);
 
-    if (data) {
-      setGroups((prev) => [...prev, data]);
-      setActiveGroup(data);
-      toast.success(`Channel "${data.name}" created.`);
+    try {
+      if (editingChannel) {
+        const res = await fetch('/api/admin/chat-channels', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: editingChannel.id,
+            name: channelName.trim(),
+            group_type: channelType,
+            description: channelDesc.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          toast.error(json.error || 'Could not update channel.');
+        } else {
+          setGroups((prev) =>
+            prev.map((g) => (g.id === editingChannel.id ? json.channel : g))
+          );
+          if (activeGroup?.id === editingChannel.id) {
+            setActiveGroup(json.channel);
+          }
+          toast.success(`Channel "${json.channel.name}" updated.`);
+          setChannelModalOpen(false);
+        }
+      } else {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('chat_groups')
+          .insert({
+            name: channelName.trim(),
+            description: channelDesc.trim(),
+            group_type: channelType,
+            created_by: profile?.id,
+          })
+          .select()
+          .single();
+
+        if (error || !data) {
+          toast.error(error?.message || 'Could not create channel.');
+        } else {
+          setGroups((prev) => [...prev, data]);
+          setActiveGroup(data);
+          toast.success(`Channel "${data.name}" created.`);
+          setChannelModalOpen(false);
+        }
+      }
+    } finally {
+      setChannelBusy(false);
     }
-    setNewGroupName('');
-    setNewGroupDesc('');
-    setNewGroupOpen(false);
   };
+
+  const handleDeleteChannel = async () => {
+    if (!deleteChannelTarget) return;
+    const target = deleteChannelTarget;
+    const res = await fetch(`/api/admin/chat-channels?id=${encodeURIComponent(target.id)}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error || 'Could not delete channel.');
+      setDeleteChannelTarget(null);
+      return;
+    }
+
+    const remaining = groups.filter((g) => g.id !== target.id);
+    setGroups(remaining);
+    if (activeGroup?.id === target.id) {
+      setActiveGroup(remaining[0] || dmThreads[0] || null);
+    }
+    setDeleteChannelTarget(null);
+    toast.success(`Channel "${target.name}" deleted.`);
+  };
+
+  const openDmPicker = async () => {
+    setDmPickerOpen(true);
+    setAlumniSearch('');
+    if (alumniList.length === 0 && isSupabaseConfigured()) {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, avatar_url, occupation')
+        .eq('account_status', 'active')
+        .eq('is_deleted', false)
+        .neq('id', profile?.id)
+        .order('first_name', { ascending: true });
+      setAlumniList(data || []);
+    }
+  };
+
+  const filteredAlumni = useMemo(() => {
+    const q = alumniSearch.trim().toLowerCase();
+    if (!q) return alumniList;
+    return alumniList.filter((a) =>
+      `${a.first_name} ${a.last_name} ${a.occupation || ''}`.toLowerCase().includes(q)
+    );
+  }, [alumniList, alumniSearch]);
 
   const visibleMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -275,20 +529,31 @@ export default function CommunityChatPage() {
 
   const activeTypers = Object.values(typingUsers).map((t) => t.name);
 
+  const activeHeaderTitle = activeGroup?.is_direct
+    ? `${activeGroup.peer?.first_name || ''} ${activeGroup.peer?.last_name || ''}`.trim() ||
+      'Direct Message'
+    : activeGroup?.name || 'Select a channel';
+
+  const activeHeaderSubtitle = activeGroup?.is_direct
+    ? 'Private 1-to-1 Alumni Conversation'
+    : activeGroup?.description || '';
+
   return (
     <div className="flex h-[calc(100vh-8.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-row">
-      {/* Left Sidebar: Groups */}
-      <div className="w-full border-b border-slate-200 bg-slate-50/70 lg:w-72 lg:border-b-0 lg:border-r flex flex-col">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
-          <h2 className="text-sm font-bold text-navy-900">Community Channels</h2>
+      {/* Left Sidebar: Community Channels + Direct Messages */}
+      <div className="flex w-full flex-col border-b border-slate-200 bg-slate-50/70 lg:w-76 lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-navy-900">
+            Community Channels
+          </h2>
           {isAdmin && (
             <button
               type="button"
-              onClick={() => setNewGroupOpen(true)}
-              className="rounded-lg bg-navy-900 p-1.5 text-white hover:bg-navy-800"
-              title="Create Group"
+              onClick={openCreateChannelModal}
+              className="motion-btn rounded-lg bg-navy-900 p-1.5 text-white hover:bg-navy-800"
+              title="Create Channel"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
@@ -297,26 +562,122 @@ export default function CommunityChatPage() {
           {groups.map((g) => {
             const active = activeGroup?.id === g.id;
             return (
-              <button
+              <div
                 key={g.id}
-                type="button"
-                onClick={() => setActiveGroup(g)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                className={`group flex shrink-0 items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs transition-colors ${
                   active
                     ? 'bg-navy-900 text-white font-semibold'
-                    : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/70'
+                    : 'border border-slate-200/70 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <Hash className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400' : 'text-slate-400'}`} />
-                <div className="min-w-0">
-                  <p className="truncate">{g.name}</p>
-                  <p className={`text-[10px] capitalize ${active ? 'text-slate-300' : 'text-slate-400'}`}>
-                    {g.group_type}
-                  </p>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveGroup(g)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
+                  <Hash className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400' : 'text-slate-400'}`} />
+                  <div className="min-w-0">
+                    <p className="truncate">{g.name}</p>
+                    <p className={`text-[10px] capitalize ${active ? 'text-slate-300' : 'text-slate-400'}`}>
+                      {g.group_type}
+                    </p>
+                  </div>
+                </button>
+                {isSuperAdmin && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditChannelModal(g);
+                      }}
+                      title="Edit Channel"
+                      className={`rounded p-1 ${
+                        active ? 'text-slate-300 hover:bg-navy-800 hover:text-white' : 'text-slate-400 hover:bg-slate-200 hover:text-navy-900'
+                      }`}
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteChannelTarget(g);
+                      }}
+                      title="Delete Channel"
+                      className={`rounded p-1 ${
+                        active ? 'text-rose-300 hover:bg-rose-950/60' : 'text-rose-500 hover:bg-rose-50'
+                      }`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
             );
           })}
+
+          {/* Direct Messages Section */}
+          <div className="hidden pt-3 lg:block">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Direct Messages
+              </span>
+              <button
+                type="button"
+                onClick={openDmPicker}
+                title="New Private Message"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-navy-900 hover:bg-slate-100"
+              >
+                <UserPlus className="h-3 w-3 text-gold-600" />
+                <span>New DM</span>
+              </button>
+            </div>
+            {dmThreads.length === 0 ? (
+              <p className="px-1 text-[11px] text-slate-400">
+                No private chats yet. Click &ldquo;New DM&rdquo; to message a classmate.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {dmThreads.map((t) => {
+                  const active = activeGroup?.id === t.id;
+                  const peerName = t.peer
+                    ? `${t.peer.first_name} ${t.peer.last_name}`
+                    : 'Alumni Member';
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveGroup(t)}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                        active
+                          ? 'bg-navy-900 text-white font-semibold'
+                          : 'border border-slate-200/70 bg-white text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <MessageCircle className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400' : 'text-slate-400'}`} />
+                      <span className="truncate">{peerName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile DM Quick Button */}
+        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 lg:hidden">
+          <button
+            type="button"
+            onClick={openDmPicker}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-navy-900"
+          >
+            <MessageCircle className="h-3.5 w-3.5 text-gold-600" />
+            <span>Private Messages ({dmThreads.length})</span>
+          </button>
+          <span className="text-[11px] font-semibold text-emerald-700">
+            {onlineUsers.length} Online
+          </span>
         </div>
 
         <div className="hidden border-t border-slate-200 p-3 lg:block">
@@ -331,34 +692,54 @@ export default function CommunityChatPage() {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
-          <div>
-            <h3 className="text-sm font-bold text-navy-900">
-              {activeGroup?.name || 'Select a channel'}
-            </h3>
-            {activeGroup?.description && (
-              <p className="text-[11px] text-slate-500">{activeGroup.description}</p>
+          <div className="flex items-center gap-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-navy-900">{activeHeaderTitle}</h3>
+              {activeHeaderSubtitle && (
+                <p className="text-[11px] text-slate-500">{activeHeaderSubtitle}</p>
+              )}
+            </div>
+            {isSuperAdmin && activeGroup && !activeGroup.is_direct && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openEditChannelModal(activeGroup)}
+                  className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                  title="Edit Channel"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteChannelTarget(activeGroup)}
+                  className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                  title="Delete Channel"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
           </div>
-          <div className="relative w-48 sm:w-56">
+          <div className="relative w-full sm:w-56">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search messages..."
-              className="w-full rounded-lg border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-navy-700"
+              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-navy-700"
             />
           </div>
         </div>
 
         {/* Messages Feed */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/40">
+        <div className="flex-1 space-y-4 overflow-y-auto bg-surface p-5">
           {visibleMessages.length === 0 ? (
             <div className="flex h-full items-center justify-center text-xs text-slate-400">
-              No messages yet. Start the conversation with your classmates!
+              No messages yet. Start the conversation!
             </div>
           ) : (
             visibleMessages.map((m) => {
@@ -366,17 +747,13 @@ export default function CommunityChatPage() {
               const parentMsg = m.reply_to_id
                 ? messages.find((x) => x.id === m.reply_to_id)
                 : null;
-
               return (
-                <div
-                  key={m.id}
-                  className={`motion-fade-up flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                >
+                <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`group relative max-w-[82%] rounded-2xl px-4 py-2.5 shadow-xs sm:max-w-[70%] ${
+                    className={`group relative max-w-[85%] rounded-2xl px-4 py-2.5 shadow-xs sm:max-w-[70%] ${
                       isMe
-                        ? 'bg-navy-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-800'
+                        ? 'bg-navy-900 text-white rounded-br-xs'
+                        : 'border border-slate-200 bg-white text-slate-800 rounded-bl-xs'
                     }`}
                   >
                     {!isMe && (
@@ -399,39 +776,50 @@ export default function CommunityChatPage() {
                     )}
 
                     {m.content && (
-                      <p className={`text-xs leading-relaxed whitespace-pre-wrap ${m.is_deleted ? 'italic opacity-70' : ''}`}>
+                      <p className={`whitespace-pre-wrap text-xs leading-relaxed ${m.is_deleted ? 'italic opacity-70' : ''}`}>
                         {m.content}
                       </p>
                     )}
 
-                    {(m.attachments || []).map((att) => (
-                      <div key={att.id} className="mt-2">
-                        {att.file_type?.startsWith('image/') ? (
-                          <img
-                            src={att.file_url}
-                            alt={att.file_name}
-                            className="max-h-52 rounded-xl object-cover"
-                          />
-                        ) : (
-                          <a
-                            href={att.file_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
-                          >
-                            <FileText className="h-4 w-4" />
-                            <span>{att.file_name}</span>
-                          </a>
-                        )}
-                      </div>
-                    ))}
+                    {(m.attachments || []).map((att) => {
+                      const imgSrc = att.resolved_url || att.file_url;
+                      const isImage =
+                        att.file_type?.startsWith('image/') ||
+                        /\.(png|jpe?g|gif|webp)$/i.test(att.file_name || '');
+                      return (
+                        <div key={att.id} className="mt-2">
+                          {isImage ? (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxImage({ src: imgSrc, name: att.file_name })}
+                              className="block overflow-hidden rounded-xl border border-black/10 bg-black/5"
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={att.file_name || 'Chat image'}
+                                className="max-h-60 min-w-[140px] w-auto object-contain"
+                              />
+                            </button>
+                          ) : (
+                            <a
+                              href={imgSrc}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
+                            >
+                              <FileText className="h-4 w-4" />
+                              <span>{att.file_name}</span>
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
 
                     <div className="mt-1.5 flex items-center justify-end gap-2 text-[10px] opacity-70">
                       <span>{formatDateTime(m.created_at)}</span>
                       {isMe && <CheckCheck className="h-3 w-3 text-gold-400" />}
                     </div>
 
-                    {/* Hover actions */}
                     {!m.is_deleted && (
                       <div className="absolute -top-3 right-2 hidden gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm group-hover:flex">
                         <button
@@ -464,7 +852,7 @@ export default function CommunityChatPage() {
 
         {/* Typing indicator */}
         {activeTypers.length > 0 && (
-          <div className="px-5 py-1 text-[11px] italic text-slate-500">
+          <div className="bg-surface px-5 py-1 text-[11px] italic text-slate-500">
             {activeTypers.join(', ')} {activeTypers.length === 1 ? 'is' : 'are'} typing...
           </div>
         )}
@@ -472,30 +860,38 @@ export default function CommunityChatPage() {
         {/* Composer */}
         <form onSubmit={handleSend} className="border-t border-slate-200 bg-white p-3">
           {replyTo && (
-            <div className="mb-2 flex items-center justify-between rounded-lg bg-slate-100 px-3 py-1.5 text-xs">
+            <div className="mb-2 flex items-center justify-between rounded-xl bg-slate-100 px-3 py-1.5 text-xs">
               <span className="truncate text-slate-600">
-                Replying to <strong>{replyTo.sender?.first_name}</strong>: {replyTo.content}
+                Replying to <strong>{replyTo.sender?.first_name}</strong>:{' '}
+                {replyTo.content || 'Attachment'}
               </span>
               <button type="button" onClick={() => setReplyTo(null)}>
-                <X className="h-4 w-4 text-slate-400" />
+                <X className="h-3.5 w-3.5 text-slate-500" />
               </button>
             </div>
           )}
 
           {attachment && (
-            <div className="mb-2 flex items-center justify-between rounded-lg bg-gold-100 px-3 py-1.5 text-xs text-navy-900">
-              <span className="truncate font-medium">Attached: {attachment.name}</span>
-              <button type="button" onClick={() => setAttachment(null)}>
-                <X className="h-4 w-4" />
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-gold-100 px-3 py-1.5 text-xs text-navy-900">
+              <div className="flex items-center gap-2 min-w-0">
+                {attachmentPreview && (
+                  <img
+                    src={attachmentPreview}
+                    alt="Preview"
+                    className="h-9 w-9 rounded-lg object-cover border border-gold-400/50"
+                  />
+                )}
+                <span className="truncate">
+                  Selected: <strong>{attachment.name}</strong> ({Math.round(attachment.size / 1024)} KB)
+                </span>
+              </div>
+              <button type="button" onClick={clearAttachment}>
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
 
-          {attachError && (
-            <div className="mb-2 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600">
-              {attachError}
-            </div>
-          )}
+          {attachError && <p className="mb-2 text-xs text-rose-600">{attachError}</p>}
 
           <div className="flex items-center gap-2">
             <label
@@ -506,22 +902,11 @@ export default function CommunityChatPage() {
               <input
                 type="file"
                 accept="image/*,.pdf,.doc,.docx,.xlsx"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  const check = validateUploadFile(f, 'Attachment');
-                  if (!check.valid) {
-                    setAttachError(check.error);
-                    e.target.value = '';
-                    return;
-                  }
-                  setAttachError('');
-                  setAttachment(f);
-                }}
+                onChange={handleSelectAttachment}
                 className="hidden"
               />
             </label>
-            <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted: Image, PDF, or Document." />
+            <UploadInfoHint text="Required size: max 300 KB. Accepted: Image, PDF, or Document." />
             <input
               type="text"
               value={text}
@@ -529,43 +914,49 @@ export default function CommunityChatPage() {
                 setText(e.target.value);
                 handleTyping();
               }}
-              placeholder="Write a message to the 2014 Set..."
+              placeholder={
+                activeGroup?.is_direct
+                  ? `Message ${activeHeaderTitle}...`
+                  : 'Write a message to the 2014 Set...'
+              }
               className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-navy-700"
             />
             <button
               type="submit"
               disabled={sending}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
+              className="motion-btn inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
             >
               <Send className="h-4 w-4" />
-              <span className="hidden sm:inline">Send</span>
+              <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
             </button>
           </div>
         </form>
       </div>
 
-      {/* Create Group Modal (Admin) */}
-      {newGroupOpen && (
+      {/* Create / Edit Channel Modal */}
+      {channelModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-base font-bold text-navy-900">Create Chat Group</h3>
-            <form onSubmit={handleCreateGroup} className="mt-4 space-y-4">
+            <h3 className="text-base font-bold text-navy-900">
+              {editingChannel ? 'Edit Community Channel' : 'Create Chat Channel'}
+            </h3>
+            <form onSubmit={handleSaveChannel} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Group Name</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Channel Name</label>
                 <input
                   type="text"
                   required
-                  value={newGroupName}
-                  onChange={(e) => setNewGroupName(e.target.value)}
+                  value={channelName}
+                  onChange={(e) => setChannelName(e.target.value)}
                   placeholder="e.g. Welfare Committee"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Group Type</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Channel Type</label>
                 <select
-                  value={newGroupType}
-                  onChange={(e) => setNewGroupType(e.target.value)}
+                  value={channelType}
+                  onChange={(e) => setChannelType(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
                 >
                   <option value="general">General Community</option>
@@ -578,8 +969,8 @@ export default function CommunityChatPage() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Description</label>
                 <textarea
                   rows={2}
-                  value={newGroupDesc}
-                  onChange={(e) => setNewGroupDesc(e.target.value)}
+                  value={channelDesc}
+                  onChange={(e) => setChannelDesc(e.target.value)}
                   placeholder="Purpose of this channel..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
@@ -587,28 +978,137 @@ export default function CommunityChatPage() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setNewGroupOpen(false)}
+                  onClick={() => setChannelModalOpen(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white"
+                  disabled={channelBusy}
+                  className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
                 >
-                  Create Group
+                  {channelBusy ? 'Saving...' : editingChannel ? 'Save Changes' : 'Create Channel'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Direct Message Alumni Picker Modal */}
+      {dmPickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
+          <div className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-navy-900">Start Private Message</h3>
+              <button type="button" onClick={() => setDmPickerOpen(false)}>
+                <X className="h-5 w-5 text-slate-400" />
+              </button>
+            </div>
+            <div className="relative mb-3">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={alumniSearch}
+                onChange={(e) => setAlumniSearch(e.target.value)}
+                placeholder="Search classmate by name..."
+                className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs outline-none focus:border-navy-900"
+              />
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto">
+              {dmThreads.length > 0 && (
+                <div className="mb-2 border-b border-slate-100 pb-2">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Recent Conversations
+                  </p>
+                  {dmThreads.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveGroup(t);
+                        setDmPickerOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-50"
+                    >
+                      <MessageCircle className="h-4 w-4 text-gold-600" />
+                      <span className="font-semibold text-navy-900">
+                        {t.peer?.first_name} {t.peer?.last_name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {filteredAlumni.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  disabled={dmBusy}
+                  onClick={() => openDirectMessage(a.id)}
+                  className="flex w-full items-center justify-between rounded-xl border border-slate-100 p-2.5 text-left text-xs hover:border-gold-400 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <div>
+                    <p className="font-bold text-navy-900">
+                      {a.first_name} {a.last_name}
+                    </p>
+                    {a.occupation && <p className="text-[11px] text-slate-500">{a.occupation}</p>}
+                  </div>
+                  <span className="rounded-lg bg-navy-900 px-2.5 py-1 text-[11px] font-bold text-white">
+                    Message
+                  </span>
+                </button>
+              ))}
+              {filteredAlumni.length === 0 && (
+                <p className="py-6 text-center text-xs text-slate-400">No matching alumni found.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Image Preview */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImage(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxImage.src}
+            alt={lightboxImage.name || 'Preview'}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
+
       <ConfirmModal
         open={Boolean(deleteMsgTarget)}
         title="Delete Message?"
         message="Are you sure you want to delete this message from the chat?"
         onCancel={() => setDeleteMsgTarget(null)}
         onConfirm={handleDeleteMessage}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteChannelTarget)}
+        title="Delete Community Channel?"
+        message={
+          deleteChannelTarget
+            ? `Permanently delete "${deleteChannelTarget.name}" and all messages inside it? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Channel"
+        variant="danger"
+        onCancel={() => setDeleteChannelTarget(null)}
+        onConfirm={handleDeleteChannel}
       />
     </div>
   );

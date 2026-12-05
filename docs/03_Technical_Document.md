@@ -23,6 +23,8 @@ PSSMx Expols is a full-stack web application built with **Next.js 15 (JavaScript
 | `003_storage_and_realtime.sql` | Provisions buckets (`avatars`, `gallery`, `receipts`, `documents`, `chat-attachments`), storage RLS, and enables Realtime on `messages`, `notifications`, `chat_groups`. |
 | `004_seed_initial_data.sql` | Seeds default `site_settings`, 6 `gallery_categories`, 5 authentic `gallery` photos, and 4 default `chat_groups`. |
 | `005_simplification_and_invitations.sql` | Removes obsolete migration tables/functions, adds `user_roles.permissions`, `profiles` lifecycle columns, `member_invitations`, `financial_adjustments`, `account_status_history`, and updates `get_financial_summary()`. |
+| `006_push_notifications.sql` | Adds `public.push_subscriptions` with RLS for Android/Web Push notifications. |
+| `007_direct_messages_and_chat_fixes.sql` | Adds `is_direct` and `dm_pair_key` to `chat_groups`, participant-only DM RLS policies, and enables Realtime on `message_attachments`. |
 
 ### Key Architectural Guarantees
 1. **Backend Permission Enforcement:** Server routes validate session, active profile status, role, and `user_roles.permissions` via `src/lib/auth-server.js`.

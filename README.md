@@ -9,7 +9,7 @@ PSSMx Expols is the official digital community, membership management, monthly c
 - **Membership, Invitations & Account Lifecycle:** 19-field alumni registration (locked to the `2014` set), single-use expiring member invitations (`/register?invite=TOKEN`), administrator-created member accounts with secure password setup links, granular role permissions (`super_admin`, `admin`, `finance_officer`, `member`), account suspension/restoration, and Super Admin-only account deletion with financial record preservation.
 - **Monthly Contributions (₦1,000/mo) & Payment Verification:** Year-based monthly tracker from **July 2026**, multi-month receipt submission (300 KB upload limit), and admin approval/rejection workflow.
 - **Simplified Financial Management & Detailed Reporting:** Opening Balance (with audited Super Admin corrections), Additional Funds / Income and Expense entries with confirmation summaries, open member financial ledger (`Current Available Balance = Opening Balance + Approved Contributions + Other Income − Total Expenses`), and a tabbed **Expenses & Financial Reports** workspace with date-range contribution filtering, member-level grouping, and multi-sheet Excel, CSV, and print-ready PDF exports.
-- **Community Collaboration:** Privacy-aware Alumni Directory, real-time Community Chat (presence, typing indicators, replies, attachments), Document Sharing, Announcements, and Events with RSVP.
+- **Community Collaboration:** Privacy-aware Alumni Directory, real-time Community Chat (channel management by Super Admin, 1-to-1 private Direct Messages, image/file attachments, presence, typing indicators, replies), Android Web Push notifications for announcements and chat, Document Sharing, Announcements, and Events with RSVP.
 
 ## Tech Stack
 - **Frontend:** Next.js 15 (App Router, JavaScript), React 19, Tailwind CSS v4
@@ -27,6 +27,8 @@ In your Supabase Dashboard → **SQL Editor**, run the migration files in order:
 3. `supabase/migrations/003_storage_and_realtime.sql`
 4. `supabase/migrations/004_seed_initial_data.sql`
 5. `supabase/migrations/005_simplification_and_invitations.sql`
+6. `supabase/migrations/006_push_notifications.sql`
+7. `supabase/migrations/007_direct_messages_and_chat_fixes.sql`
 
 ### 2. Configure Environment Variables
 Copy `.env.example` to `.env.local` and fill in your Supabase project keys (and optional `RESEND_API_KEY` / `EMAIL_FROM` for transactional invitation & account setup emails):

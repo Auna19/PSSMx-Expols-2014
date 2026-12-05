@@ -60,7 +60,7 @@ Shared `DashboardShell` (`src/components/layout/DashboardShell.js`) with left si
 - `/dashboard/contributions`: Year-filtered monthly tracker + Multi-month payment modal (1, 5, 10, 12, or custom months at ₦1,000/month) + Platform vs. Historical payment history.
 - `/dashboard/financials`: Transparent ledger summary, Recharts bar chart (Income vs. Expenses), Approved Income & Expense tables.
 - `/dashboard/directory`: Search & state/location filters with privacy-aware profile modal.
-- `/dashboard/chat`: Channel sidebar, online presence counter, typing indicator, reply threading, file/image attachments.
+- `/dashboard/chat`: Community Channels (editable/deletable by Super Admin), 1-to-1 Private Direct Messages, online presence counter, typing indicator, reply threading, and image/file attachments with lightbox preview.
 - `/dashboard/gallery`, `/dashboard/documents`, `/dashboard/announcements`, `/dashboard/events`, `/dashboard/profile`, `/dashboard/settings`.
 
 ### Administrator Portal (`/admin/*`)

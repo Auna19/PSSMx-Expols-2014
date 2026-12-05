@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Briefcase, Mail, MapPin, Phone, Search, User, X } from 'lucide-react';
+import Link from 'next/link';
+import { Briefcase, Mail, MapPin, MessageCircle, Phone, Search, User, X } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useProfile } from '@/components/providers/ProfileProvider';
 import { NIGERIAN_STATES } from '@/lib/constants';
 
 export default function AlumniDirectoryPage() {
+  const { profile } = useProfile();
   const [members, setMembers] = useState([]);
   const [search, setSearch] = useState('');
   const [stateOriginFilter, setStateOriginFilter] = useState('');
@@ -252,6 +255,18 @@ export default function AlumniDirectoryPage() {
                 <div className="mt-4 rounded-xl bg-slate-50 p-3.5 text-slate-600">
                   <p className="font-semibold text-navy-900 mb-1">Biography</p>
                   <p className="leading-relaxed">{selectedMember.bio}</p>
+                </div>
+              )}
+
+              {selectedMember.id !== profile?.id && (
+                <div className="pt-3">
+                  <Link
+                    href={`/dashboard/chat?dm=${selectedMember.id}`}
+                    className="motion-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+                  >
+                    <MessageCircle className="h-4 w-4 text-gold-400" />
+                    <span>Send Private Message</span>
+                  </Link>
                 </div>
               )}
             </div>

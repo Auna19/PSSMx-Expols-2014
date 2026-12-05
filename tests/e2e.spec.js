@@ -149,6 +149,10 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       { method: 'post', url: '/api/admin/members/action' },
       { method: 'post', url: '/api/push/subscribe' },
       { method: 'post', url: '/api/push/notify' },
+      { method: 'patch', url: '/api/admin/chat-channels' },
+      { method: 'delete', url: '/api/admin/chat-channels?id=test' },
+      { method: 'get', url: '/api/chat/dm' },
+      { method: 'post', url: '/api/chat/dm' },
     ];
     for (const ep of protectedEndpoints) {
       const r = await request[ep.method](ep.url, { data: {} });

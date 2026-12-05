@@ -57,7 +57,7 @@ PSSMx Expols is the official digital community, membership management, contribut
 - All authenticated members can view financial summaries, approved income, and expenses while private payment receipts remain restricted to the uploader and finance/admin roles.
 - Admin exports in CSV, Excel (`.xlsx`), and PDF.
 
-### FR-6: Community Directory, Real-Time Chat & Collaboration
-- Searchable Alumni Directory respecting per-member privacy toggles.
-- Real-time community chat (`PSSMx Expols – 2014 General Community` + custom/committee/admin channels) with presence, typing indicators, replies, attachments, and moderation.
-- Document sharing, announcements, events with RSVP, and real-time notifications.
+### FR-6: Community Directory, Real-Time Chat, Direct Messages & Push Alerts
+- Searchable Alumni Directory respecting per-member privacy toggles, with a direct **Send Private Message** action.
+- Real-time community chat (`PSSMx Expols – 2014 General Community` + custom/committee/admin channels editable/deletable by Super Admin) and 1-to-1 Private Direct Messages between any active alumni, with presence, typing indicators, replies, image/file attachments, and moderation.
+- Android PWA Web Push notifications for new announcements and community/private chat messages, plus document sharing and events with RSVP.

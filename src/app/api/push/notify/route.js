@@ -62,7 +62,7 @@ export async function POST(request) {
 
       const { data: group } = await admin
         .from('chat_groups')
-        .select('id, name, is_default')
+        .select('id, name, is_default, is_direct')
         .eq('id', group_id)
         .maybeSingle();
 
@@ -89,12 +89,24 @@ export async function POST(request) {
       }
 
       const preview = String(message || 'Sent an attachment').trim().slice(0, 140);
+      if (group.is_direct && recipientIds.length > 0) {
+        await admin.from('notifications').insert(
+          recipientIds.map((rid) => ({
+            recipient_id: rid,
+            type: 'direct_message',
+            title: `Private Message from ${senderName}`,
+            message: preview,
+            link: `/dashboard/chat?dm=${actor.profile.id}`,
+          }))
+        );
+      }
+
       const pushRes = await sendPushToUsers({
         recipientProfileIds: recipientIds,
         excludeProfileId: actor.profile.id,
-        title: group.name,
-        body: `${senderName}: ${preview}`,
-        url: '/dashboard/chat',
+        title: group.is_direct ? `Private Message from ${senderName}` : group.name,
+        body: group.is_direct ? preview : `${senderName}: ${preview}`,
+        url: group.is_direct ? `/dashboard/chat?dm=${actor.profile.id}` : '/dashboard/chat',
         tag: `chat-${group.id}`,
       });
 
