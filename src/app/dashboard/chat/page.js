@@ -28,6 +28,7 @@ import { validateUploadFile } from '@/lib/constants';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import VoiceNotePlayer from '@/components/chat/VoiceNotePlayer';
 
 function extractChatStoragePath(fileUrl) {
   if (!fileUrl) return null;
@@ -47,6 +48,7 @@ export default function CommunityChatPage() {
 
   const [groups, setGroups] = useState([]);
   const [dmThreads, setDmThreads] = useState([]);
+  const [unreadCounts, setUnreadCounts] = useState({});
   const [activeGroup, setActiveGroup] = useState(null);
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
@@ -149,6 +151,43 @@ export default function CommunityChatPage() {
     [profile?.id, toast]
   );
 
+  const refreshUnreadCounts = useCallback(
+    async (currentActiveId) => {
+      if (!profile?.id || !isSupabaseConfigured()) return;
+      const supabase = createClient();
+      const [memberRes, msgRes] = await Promise.all([
+        supabase
+          .from('chat_group_members')
+          .select('group_id, last_read_at')
+          .eq('member_id', profile.id),
+        supabase
+          .from('messages')
+          .select('id, group_id, sender_id, created_at')
+          .eq('is_deleted', false)
+          .neq('sender_id', profile.id)
+          .order('created_at', { ascending: false })
+          .limit(500),
+      ]);
+
+      const lastReadMap = new Map();
+      for (const row of memberRes.data || []) {
+        lastReadMap.set(row.group_id, row.last_read_at || null);
+      }
+
+      const counts = {};
+      for (const m of msgRes.data || []) {
+        if (m.group_id === currentActiveId) continue;
+        const lastRead = lastReadMap.get(m.group_id);
+        if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
+          counts[m.group_id] = (counts[m.group_id] || 0) + 1;
+        }
+      }
+      if (currentActiveId) counts[currentActiveId] = 0;
+      setUnreadCounts(counts);
+    },
+    [profile?.id]
+  );
+
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     loadChannelsAndDms().then((res) => {
@@ -162,10 +201,40 @@ export default function CommunityChatPage() {
         }
       }
       if (res.channelList.length > 0 && !activeGroup) {
-        setActiveGroup(res.channelList[0]);
+        const first = res.channelList[0];
+        setActiveGroup(first);
+        refreshUnreadCounts(first.id);
+      } else {
+        refreshUnreadCounts(activeGroup?.id);
       }
     });
-  }, [loadChannelsAndDms, profile?.id]);
+  }, [loadChannelsAndDms, profile?.id, refreshUnreadCounts]);
+
+  // Listen globally for incoming messages in other channels to update unread badges live
+  useEffect(() => {
+    if (!profile?.id || !isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const globalSub = supabase
+      .channel(`unread-counts-${profile.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages' },
+        (payload) => {
+          const msg = payload.new;
+          if (!msg || msg.sender_id === profile.id) return;
+          if (msg.group_id === activeGroup?.id) return;
+          setUnreadCounts((prev) => ({
+            ...prev,
+            [msg.group_id]: (prev[msg.group_id] || 0) + 1,
+          }));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(globalSub);
+    };
+  }, [profile?.id, activeGroup?.id]);
 
   useEffect(() => {
     if (!activeGroup?.id || !profile?.id || !isSupabaseConfigured()) return;
@@ -228,6 +297,7 @@ export default function CommunityChatPage() {
         },
         { onConflict: 'group_id,member_id' }
       );
+      setUnreadCounts((prev) => ({ ...prev, [activeGroup.id]: 0 }));
     };
 
     loadMessagesRef.current = loadMessages;
@@ -373,22 +443,30 @@ export default function CommunityChatPage() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       mediaStreamRef.current = stream;
 
       const candidates = [
+        'audio/mp4',
         'audio/webm;codecs=opus',
         'audio/webm',
-        'audio/mp4',
         'audio/ogg;codecs=opus',
       ];
       const supportedType = candidates.find(
         (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)
       );
-      const mime = supportedType || 'audio/webm';
-      setVoiceMimeType(mime);
 
-      const recorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
+      const recorder = supportedType
+        ? new MediaRecorder(stream, { mimeType: supportedType })
+        : new MediaRecorder(stream);
+      const activeMime = recorder.mimeType || supportedType || 'audio/webm';
+      setVoiceMimeType(activeMime);
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
 
@@ -399,18 +477,21 @@ export default function CommunityChatPage() {
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mime });
+        const finalMime = recorder.mimeType || activeMime || 'audio/webm';
+        setVoiceMimeType(finalMime);
+        const blob = new Blob(chunksRef.current, { type: finalMime });
         if (blob.size > 0) {
           setVoiceBlob(blob);
           setVoiceUrl(URL.createObjectURL(blob));
           setRecordingState('recorded');
         } else {
           setRecordingState('idle');
+          toast.error('No audio was captured. Please check your microphone.');
         }
         stopMicTracks();
       };
 
-      recorder.start(250);
+      recorder.start();
       setRecordSeconds(0);
       setRecordingState('recording');
       timerRef.current = setInterval(() => {
@@ -741,8 +822,15 @@ export default function CommunityChatPage() {
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
                   <Hash className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400' : 'text-slate-400'}`} />
-                  <div className="min-w-0">
-                    <p className="truncate">{g.name}</p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate">{g.name}</p>
+                      {(unreadCounts[g.id] || 0) > 0 && (
+                        <span className="inline-flex min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gold-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-navy-950">
+                          {unreadCounts[g.id] > 99 ? '99+' : unreadCounts[g.id]}
+                        </span>
+                      )}
+                    </div>
                     <p className={`text-[10px] capitalize ${active ? 'text-slate-300' : 'text-slate-400'}`}>
                       {g.group_type}
                     </p>
@@ -970,14 +1058,7 @@ export default function CommunityChatPage() {
                                 />
                               </button>
                             ) : isAudio ? (
-                              <div className="rounded-xl bg-black/10 p-1.5">
-                                <audio
-                                  controls
-                                  preload="metadata"
-                                  src={attSrc}
-                                  className="h-9 w-52 max-w-full sm:w-64"
-                                />
-                              </div>
+                              <VoiceNotePlayer src={attSrc} variant={isMe ? 'me' : 'other'} />
                             ) : (
                               <a
                                 href={attSrc}
@@ -1126,17 +1207,17 @@ export default function CommunityChatPage() {
                 </>
               ) : (
                 <>
-                  <div className="flex flex-1 items-center gap-2 min-w-0">
-                    <audio controls src={voiceUrl} className="h-8 w-48 max-w-full sm:w-60" />
-                    <span className="text-[11px] font-semibold text-navy-900">
-                      Voice Note ({String(Math.floor(recordSeconds / 60)).padStart(2, '0')}:
-                      {String(recordSeconds % 60).padStart(2, '0')})
-                    </span>
+                  <div className="min-w-0 flex-1">
+                    <VoiceNotePlayer
+                      src={voiceUrl}
+                      variant="other"
+                      fallbackDuration={recordSeconds}
+                    />
                   </div>
                   <button
                     type="button"
                     onClick={cancelRecording}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Discard</span>
@@ -1146,10 +1227,10 @@ export default function CommunityChatPage() {
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 items-center gap-1.5 sm:gap-2">
             <label
               title="Attach image or PDF (max 300 KB)"
-              className="cursor-pointer rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50"
+              className="shrink-0 cursor-pointer rounded-xl border border-slate-200 p-2 sm:p-2.5 text-slate-500 hover:bg-slate-50"
             >
               <Paperclip className="h-4 w-4" />
               <input
@@ -1164,12 +1245,14 @@ export default function CommunityChatPage() {
                 type="button"
                 onClick={startRecording}
                 title="Record Voice Note"
-                className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50 hover:text-navy-900"
+                className="shrink-0 rounded-xl border border-slate-200 p-2 sm:p-2.5 text-slate-600 hover:bg-slate-50 hover:text-navy-900"
               >
                 <Mic className="h-4 w-4" />
               </button>
             )}
-            <UploadInfoHint text="Required size: max 300 KB. Accepted: Image, PDF, or Document." />
+            <span className="hidden sm:inline-flex shrink-0">
+              <UploadInfoHint text="Required size: max 300 KB. Accepted: Image, PDF, or Document." />
+            </span>
             <input
               type="text"
               value={text}
@@ -1180,14 +1263,15 @@ export default function CommunityChatPage() {
               placeholder={
                 activeGroup?.is_direct
                   ? `Message ${activeHeaderTitle}...`
-                  : 'Write a message to the 2014 Set...'
+                  : 'Write a message...'
               }
-              className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-navy-700"
+              className="min-w-0 w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-navy-700 sm:px-4 sm:py-2.5"
             />
             <button
               type="submit"
               disabled={sending}
-              className="motion-btn inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
+              aria-label="Send message"
+              className="motion-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60 sm:px-4 sm:py-2.5"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
