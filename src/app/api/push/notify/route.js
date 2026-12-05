@@ -1,0 +1,108 @@
+import { NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getAuthenticatedActor } from '@/lib/auth-server';
+import { sendPushToUsers } from '@/lib/push-server';
+
+export async function POST(request) {
+  try {
+    const actor = await getAuthenticatedActor();
+    if (!actor) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { kind, title, message, group_id } = body;
+    const admin = createAdminClient();
+    const senderName = `${actor.profile.first_name || ''} ${actor.profile.last_name || ''}`.trim() || 'Member';
+
+    if (kind === 'announcement') {
+      if (!['super_admin', 'admin'].includes(actor.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+
+      const cleanTitle = String(title || 'New Announcement').trim();
+      const cleanBody = String(message || '').trim().slice(0, 180);
+
+      const { data: activeMembers } = await admin
+        .from('profiles')
+        .select('id')
+        .eq('account_status', 'active')
+        .eq('is_deleted', false)
+        .neq('id', actor.profile.id);
+
+      const recipientIds = (activeMembers || []).map((m) => m.id);
+
+      if (recipientIds.length > 0) {
+        await admin.from('notifications').insert(
+          recipientIds.map((rid) => ({
+            recipient_id: rid,
+            type: 'announcement',
+            title: cleanTitle,
+            message: cleanBody || 'A new community announcement was posted.',
+            link: '/dashboard/announcements',
+          }))
+        );
+      }
+
+      const pushRes = await sendPushToUsers({
+        recipientProfileIds: recipientIds,
+        title: `Announcement: ${cleanTitle}`,
+        body: cleanBody || `${senderName} posted a new announcement.`,
+        url: '/dashboard/announcements',
+        tag: 'pssmx-announcement',
+      });
+
+      return NextResponse.json({ ok: true, push: pushRes });
+    }
+
+    if (kind === 'chat') {
+      if (!group_id) {
+        return NextResponse.json({ error: 'group_id is required' }, { status: 400 });
+      }
+
+      const { data: group } = await admin
+        .from('chat_groups')
+        .select('id, name, is_default')
+        .eq('id', group_id)
+        .maybeSingle();
+
+      if (!group) {
+        return NextResponse.json({ error: 'Channel not found' }, { status: 404 });
+      }
+
+      let recipientIds = [];
+      if (group.is_default) {
+        const { data: activeMembers } = await admin
+          .from('profiles')
+          .select('id')
+          .eq('account_status', 'active')
+          .eq('is_deleted', false)
+          .neq('id', actor.profile.id);
+        recipientIds = (activeMembers || []).map((m) => m.id);
+      } else {
+        const { data: members } = await admin
+          .from('chat_group_members')
+          .select('member_id')
+          .eq('group_id', group_id)
+          .neq('member_id', actor.profile.id);
+        recipientIds = (members || []).map((m) => m.member_id);
+      }
+
+      const preview = String(message || 'Sent an attachment').trim().slice(0, 140);
+      const pushRes = await sendPushToUsers({
+        recipientProfileIds: recipientIds,
+        excludeProfileId: actor.profile.id,
+        title: group.name,
+        body: `${senderName}: ${preview}`,
+        url: '/dashboard/chat',
+        tag: `chat-${group.id}`,
+      });
+
+      return NextResponse.json({ ok: true, push: pushRes });
+    }
+
+    return NextResponse.json({ error: 'Invalid notification kind' }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Push dispatch failed' }, { status: 500 });
+  }
+}

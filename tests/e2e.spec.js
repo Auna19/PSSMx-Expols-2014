@@ -147,6 +147,8 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       { method: 'post', url: '/api/admin/financial-entry' },
       { method: 'post', url: '/api/admin/create-member' },
       { method: 'post', url: '/api/admin/members/action' },
+      { method: 'post', url: '/api/push/subscribe' },
+      { method: 'post', url: '/api/push/notify' },
     ];
     for (const ep of protectedEndpoints) {
       const r = await request[ep.method](ep.url, { data: {} });

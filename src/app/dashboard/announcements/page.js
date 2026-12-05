@@ -39,13 +39,26 @@ export default function AnnouncementsPage() {
   const handleCreate = async (e) => {
     e.preventDefault();
     const supabase = createClient();
-    await supabase.from('announcements').insert({
+    const { error: insErr } = await supabase.from('announcements').insert({
       title: title.trim(),
       content: content.trim(),
       priority,
       is_pinned: isPinned,
       author_id: profile?.id,
     });
+
+    if (!insErr) {
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'announcement',
+          title: title.trim(),
+          message: content.trim(),
+        }),
+      }).catch(() => {});
+    }
+
     setTitle('');
     setContent('');
     setModalOpen(false);

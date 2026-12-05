@@ -28,6 +28,7 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import BackButton from '@/components/ui/BackButton';
 import { useToast } from '@/components/ui/ToastProvider';
+import PushNotificationManager from '@/components/pwa/PushNotificationManager';
 
 const MEMBER_NAV = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -94,6 +95,24 @@ export default function DashboardShell({ children }) {
         (payload) => {
           setNotifications((prev) => [payload.new, ...prev.slice(0, 11)]);
           toast.info(payload.new.message, payload.new.title);
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted' &&
+            'serviceWorker' in navigator &&
+            document.visibilityState !== 'visible'
+          ) {
+            navigator.serviceWorker.ready
+              .then((reg) =>
+                reg.showNotification(payload.new.title || 'PSSMx Expols', {
+                  body: payload.new.message || 'You have a new update.',
+                  icon: '/icons/icon-192x192.png',
+                  badge: '/icons/icon-192x192.png',
+                  data: { url: payload.new.link || '/dashboard' },
+                })
+              )
+              .catch(() => {});
+          }
         }
       )
       .subscribe();
@@ -213,7 +232,8 @@ export default function DashboardShell({ children }) {
         )}
       </div>
 
-      <div className="border-t border-navy-800 p-3">
+      <div className="space-y-2 border-t border-navy-800 p-3">
+        <PushNotificationManager />
         <button
           type="button"
           onClick={() => setLogoutConfirmOpen(true)}

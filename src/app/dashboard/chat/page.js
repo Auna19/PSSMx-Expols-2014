@@ -210,6 +210,18 @@ export default function CommunityChatPage() {
         }
       }
 
+      if (!error && msg) {
+        fetch('/api/push/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'chat',
+            group_id: activeGroup.id,
+            message: text.trim() || (attachment ? `Shared ${attachment.name}` : 'New message'),
+          }),
+        }).catch(() => {});
+      }
+
       setText('');
       setAttachment(null);
       setReplyTo(null);
