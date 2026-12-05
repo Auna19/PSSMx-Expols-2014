@@ -89,7 +89,15 @@ export default function CommunityChatPage() {
       fetch('/api/chat/dm').then((r) => (r.ok ? r.json() : { threads: [] })).catch(() => ({ threads: [] })),
     ]);
 
-    const channelList = groupsRes.data || [];
+    let channelList = groupsRes.data || [];
+    if (groupsRes.error) {
+      const fallbackRes = await supabase
+        .from('chat_groups')
+        .select('*')
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: true });
+      channelList = (fallbackRes.data || []).filter((g) => !g.is_direct);
+    }
     const threadsList = dmRes.threads || [];
     setGroups(channelList);
     setDmThreads(threadsList);
