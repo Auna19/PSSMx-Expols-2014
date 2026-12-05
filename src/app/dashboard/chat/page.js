@@ -241,62 +241,11 @@ export default function CommunityChatPage() {
     const supabase = createClient();
 
     const loadMessages = async () => {
-      const { data } = await supabase
-        .from('messages')
-        .select(`
-          *,
-          sender:profiles!sender_id(id, first_name, last_name, avatar_url),
-          attachments:message_attachments(*)
-        `)
-        .eq('group_id', activeGroup.id)
-        .order('created_at', { ascending: true })
-        .limit(150);
-
-      const rawMsgs = data || [];
-      // Always generate fresh signed URLs for chat-attachments so images load reliably on web & Android
-      const pathsToSign = new Set();
-      for (const m of rawMsgs) {
-        for (const att of m.attachments || []) {
-          const path = extractChatStoragePath(att.file_url);
-          if (path) pathsToSign.add(path);
-        }
-      }
-
-      const signedMap = new Map();
-      if (pathsToSign.size > 0) {
-        const pathArr = Array.from(pathsToSign);
-        const { data: signedList } = await supabase.storage
-          .from('chat-attachments')
-          .createSignedUrls(pathArr, 3600);
-        for (const item of signedList || []) {
-          if (item.path && item.signedUrl) {
-            signedMap.set(item.path, item.signedUrl);
-          }
-        }
-      }
-
-      const hydrated = rawMsgs.map((m) => ({
-        ...m,
-        attachments: (m.attachments || []).map((att) => {
-          const path = extractChatStoragePath(att.file_url);
-          return {
-            ...att,
-            resolved_url: (path && signedMap.get(path)) || att.file_url,
-          };
-        }),
-      }));
-
-      setMessages(hydrated);
+      const res = await fetch(`/api/chat/message?groupId=${encodeURIComponent(activeGroup.id)}`);
+      if (!res.ok) return;
+      const json = await res.json();
+      setMessages(json.messages || []);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }), 80);
-
-      await supabase.from('chat_group_members').upsert(
-        {
-          group_id: activeGroup.id,
-          member_id: profile.id,
-          last_read_at: new Date().toISOString(),
-        },
-        { onConflict: 'group_id,member_id' }
-      );
       setUnreadCounts((prev) => ({ ...prev, [activeGroup.id]: 0 }));
     };
 
@@ -572,34 +521,30 @@ export default function CommunityChatPage() {
         uploadedPath = path;
       }
 
-      const { data: msg, error } = await supabase
-        .from('messages')
-        .insert({
+      const msgRes = await fetch('/api/chat/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           group_id: activeGroup.id,
-          sender_id: profile.id,
           content: text.trim() || null,
           reply_to_id: replyTo?.id || null,
-        })
-        .select('id')
-        .single();
+          attachment:
+            uploadedPath && fileToUpload
+              ? {
+                  file_url: uploadedPath,
+                  file_name: fileToUpload.name,
+                  file_type: fileToUpload.type || 'application/octet-stream',
+                  file_size: fileToUpload.size,
+                }
+              : null,
+        }),
+      });
 
-      if (error || !msg) {
-        toast.error(error?.message || 'Could not send message.');
+      const msgJson = await msgRes.json();
+      if (!msgRes.ok) {
+        toast.error(msgJson.error || 'Could not send message.');
         setSending(false);
         return;
-      }
-
-      if (uploadedPath && fileToUpload) {
-        const { error: attErr } = await supabase.from('message_attachments').insert({
-          message_id: msg.id,
-          file_url: uploadedPath,
-          file_name: fileToUpload.name,
-          file_type: fileToUpload.type || 'application/octet-stream',
-          file_size: fileToUpload.size,
-        });
-        if (attErr) {
-          toast.error(attErr.message || 'Message sent, but attachment link failed.');
-        }
       }
 
       fetch('/api/push/notify', {
