@@ -4,6 +4,7 @@ const ContentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' https://*.supabase.co data: blob:",
+  "media-src 'self' https://*.supabase.co blob: data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.resend.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

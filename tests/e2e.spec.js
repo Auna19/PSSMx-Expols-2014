@@ -140,6 +140,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     expect(homeRes.headers()['x-content-type-options']).toBe('nosniff');
     expect(homeRes.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(homeRes.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(homeRes.headers()['content-security-policy']).toContain("media-src 'self' https://*.supabase.co blob: data:");
 
     const protectedEndpoints = [
       { method: 'get', url: '/api/admin/invitations' },

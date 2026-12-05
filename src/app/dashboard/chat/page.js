@@ -402,10 +402,10 @@ export default function CommunityChatPage() {
       mediaStreamRef.current = stream;
 
       const candidates = [
-        'audio/mp4',
         'audio/webm;codecs=opus',
         'audio/webm',
         'audio/ogg;codecs=opus',
+        'audio/mp4',
       ];
       const supportedType = candidates.find(
         (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)
