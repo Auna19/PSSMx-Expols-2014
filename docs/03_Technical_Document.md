@@ -36,16 +36,22 @@ PSSMx Expols is a full-stack web application built with **Next.js 15 (JavaScript
 
 ## 3. Project Structure
 ```text
-├── public/images/                  # Official crest & school photographs
-├── supabase/migrations/            # 001..005 SQL migrations
+├── public/
+│   ├── images/                     # Official crest & school photographs
+│   ├── icons/                      # 192x192 & 512x512 PWA app icons
+│   └── sw.js                       # Service Worker (cache + Web Push + click routing)
+├── supabase/migrations/            # 001..007 SQL migrations
 ├── src/
-│   ├── middleware.js               # Session refresh & route protection
+│   ├── middleware.js               # Session refresh & /admin, /api/admin route protection
 │   ├── lib/
 │   │   ├── auth-server.js          # Server-side role & permission checks
 │   │   ├── constants.js            # Dues constants, Nigerian states, defaults
 │   │   ├── email-templates.js      # Branded HTML email templates
 │   │   ├── formatters.js           # Naira, date, CSV/Excel/PDF exports
 │   │   ├── mailer.js               # Transactional email sender
+│   │   ├── push-server.js          # VAPID Web Push dispatcher
+│   │   ├── rate-limit.js           # Per-IP sliding-window API rate limiter
+│   │   ├── security-alerts.js      # Audit, in-app, and email security telemetry
 │   │   ├── site-data.js            # Server-side public CMS/gallery loader
 │   │   └── supabase/               # client.js, server.js, admin.js
 │   ├── components/

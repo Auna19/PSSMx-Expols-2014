@@ -1,6 +1,6 @@
 # Test Result Log — PSSMx Expols Alumni Platform
 
-**Date:** December 2, 2026  
+**Date:** December 5, 2026  
 
 ---
 
@@ -8,35 +8,26 @@
 - **Command:** `npm run build`
 - **Exit Code:** `0`
 - **Output Summary:**
-  - `Compiled successfully in 20.4s` (final build after mobile overflow fix; initial clean build `12.2s`)
-  - `Generating static pages (27/27)`
-  - Routes built: `/`, `/_not-found`, `/admin`, `/admin/content`, `/admin/expenses`, `/admin/gallery`, `/admin/import`, `/admin/members`, `/admin/payments`, `/api/auth/lookup-imported`, `/claim-account`, `/dashboard`, `/dashboard/announcements`, `/dashboard/chat`, `/dashboard/contributions`, `/dashboard/directory`, `/dashboard/documents`, `/dashboard/events`, `/dashboard/financials`, `/dashboard/gallery`, `/dashboard/profile`, `/dashboard/settings`, `/forgot-password`, `/gallery`, `/login`, `/register`, `/reset-password`.
-  - Middleware size: `95.5 kB`
+  - Compiled cleanly with 0 errors and 0 warnings (`Generating static pages (40/40)`).
+  - Middleware size: `95.5 kB`.
 
 ---
 
 ## 2. Playwright E2E Test Execution (`npx playwright test`)
-
-### Run 1 (Initial — Failed 2/5)
-- `x` `Landing page renders official branding, real photos, about us, and highlights` — strict mode violation on `img[src="/images/pss-gate.jpg"]` (2 matches: hero + gallery preview).
-- `ok` `Public gallery category filters and fullscreen lightbox work` (`6.8s`)
-- `ok` `Registration page renders all required alumni fields and locks set to 2014` (`2.7s`)
-- `ok` `Login, Forgot Password, and Claim Account pages load cleanly` (`4.6s`)
-- `x` `Mobile responsiveness check has no horizontal overflow on landing page` (`2.4s`) — `scrollWidth > clientWidth` was `true`.
-
-### Run 2 (After Overflow Fix — Failed 1/5)
-- `x` `Landing page renders official branding...` — strict mode violation on `getByText('Registered Members')` (2 matches).
-- `ok` `Public gallery category filters and fullscreen lightbox work` (`2.9s`)
-- `ok` `Registration page renders all required alumni fields and locks set to 2014` (`9.0s`)
-- `ok` `Login, Forgot Password, and Claim Account pages load cleanly` (`2.2s`)
-- `ok` `Mobile responsiveness check has no horizontal overflow on landing page` (`1.7s`) — **Fixed & Passed!**
-
-### Run 3 (Final — Passed 5/5)
 - **Command:** `npx playwright test`
 - **Exit Code:** `0`
-- **Duration:** `20.7s` (1 worker, headless Chromium)
-  - `ok 1` Landing page renders official branding, real photos, about us, and highlights (`4.0s`)
-  - `ok 2` Public gallery category filters and fullscreen lightbox work (`2.2s`)
-  - `ok 3` Registration page renders all required alumni fields and locks set to 2014 (`1.5s`)
-  - `ok 4` Login, Forgot Password, and Claim Account pages load cleanly (`2.6s`)
-  - `ok 5` Mobile responsiveness check has no horizontal overflow on landing page (`1.8s`)
+- **Results (10/10 Passed):**
+  - `ok 1` Landing page renders official branding, real photos, about us, and highlights
+  - `ok 2` Public gallery category filters and fullscreen lightbox work
+  - `ok 3` Registration page renders all required alumni fields and locks set to 2014
+  - `ok 4` Login and Forgot Password pages load cleanly
+  - `ok 5` Mobile responsiveness check has no horizontal overflow on landing page
+  - `ok 6` Data Import and Claim Imported Accounts are completely removed
+  - `ok 7` Invalid invitation token shows clear error on registration page
+  - `ok 8` Financial reports API enforces authentication on the backend
+  - `ok 9` PWA manifest and service worker are served properly
+  - `ok 10` Security headers and unauthenticated admin API protections are active
+
+## 3. Additional Targeted Playwright Checks
+- **Chat Image Upload & Display (`/dashboard/chat`):** Verified uploaded `icon-192x192.png` rendered with `complete: true` and `naturalWidth: 192`.
+- **Mobile Chat Composer (`360×780`):** Verified `Send` button right edge at `331px` inside `360px` viewport with `overflow: false`.
