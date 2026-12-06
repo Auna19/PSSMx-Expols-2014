@@ -23,7 +23,7 @@ import Reveal from '@/components/ui/Reveal';
 import { getPublicSiteData } from '@/lib/site-data';
 import { formatNaira } from '@/lib/formatters';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 export default async function HomePage() {
   const { content, gallery, stats } = await getPublicSiteData();

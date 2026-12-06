@@ -4,7 +4,7 @@ import GallerySection from '@/components/public/GallerySection';
 import BackButton from '@/components/ui/BackButton';
 import { getPublicSiteData } from '@/lib/site-data';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 export default async function PublicGalleryPage() {
   const { content, gallery } = await getPublicSiteData();

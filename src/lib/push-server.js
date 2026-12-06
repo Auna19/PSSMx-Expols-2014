@@ -43,24 +43,28 @@ export async function sendPushToUsers({
   const staleIds = [];
   let sent = 0;
 
-  await Promise.all(
-    subs.map(async (sub) => {
-      try {
-        await webpush.sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          },
-          payload
-        );
-        sent += 1;
-      } catch (err) {
-        if (err?.statusCode === 404 || err?.statusCode === 410) {
-          staleIds.push(sub.id);
+  const BATCH_SIZE = 30;
+  for (let i = 0; i < subs.length; i += BATCH_SIZE) {
+    const batch = subs.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload
+          );
+          sent += 1;
+        } catch (err) {
+          if (err?.statusCode === 404 || err?.statusCode === 410) {
+            staleIds.push(sub.id);
+          }
         }
-      }
-    })
-  );
+      })
+    );
+  }
 
   if (staleIds.length > 0) {
     await admin.from('push_subscriptions').delete().in('id', staleIds);
