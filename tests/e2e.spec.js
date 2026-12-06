@@ -161,4 +161,61 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       expect([401, 403]).toContain(r.status());
     }
   });
+
+  test('Health endpoint and offline fallback page are served properly', async ({ request }) => {
+    const healthRes = await request.get('/api/health');
+    expect(healthRes.status()).toBe(200);
+    const healthJson = await healthRes.json();
+    expect(healthJson.ok).toBe(true);
+
+    const offlineRes = await request.get('/offline.html');
+    expect(offlineRes.status()).toBe(200);
+  });
+
+  test('Network fallback shows red retrying notification offline and green restored notification online on web and Android viewport', async ({
+    page,
+    context,
+  }) => {
+    // 1. Desktop web check
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+
+    const banner = page.getByTestId('network-status-banner');
+    await expect(banner).toHaveCount(0);
+
+    await context.setOffline(true);
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveAttribute('data-status', 'offline');
+    await expect(banner).toHaveClass(/bg-red-600/);
+    await expect(banner).toContainText('No network connection');
+    await expect(banner).toContainText('Retrying...');
+    const offlineBg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await context.setOffline(false);
+    await expect(banner).toHaveAttribute('data-status', 'restored');
+    await expect(banner).toHaveClass(/bg-emerald-600/);
+    await expect(banner).toContainText('Network restored');
+    const restoredBg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(restoredBg).not.toBe(offlineBg);
+
+    // Auto-dismisses after restore
+    await expect(banner).toHaveCount(0, { timeout: 6000 });
+
+    // 2. Android / Mobile viewport check
+    await page.setViewportSize({ width: 360, height: 780 });
+    await context.setOffline(true);
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveAttribute('data-status', 'offline');
+    await expect(banner).toContainText('No network connection');
+    await expect(banner).toContainText('Retrying...');
+
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(mobileOverflow).toBe(false);
+
+    await context.setOffline(false);
+    await expect(banner).toHaveAttribute('data-status', 'restored');
+    await expect(banner).toContainText('Network restored');
+  });
 });

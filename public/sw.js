@@ -1,5 +1,10 @@
-const CACHE_NAME = 'pssmx-expols-v3';
-const STATIC_ASSETS = ['/images/logo-expols.png', '/icons/icon-192x192.png', '/icons/icon-512x512.png'];
+const CACHE_NAME = 'pssmx-expols-v4';
+const STATIC_ASSETS = [
+  '/offline.html',
+  '/images/logo-expols.png',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -34,7 +39,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match(request)));
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cached = await caches.match(request);
+        return cached || caches.match('/offline.html');
+      })
+    );
     return;
   }
 

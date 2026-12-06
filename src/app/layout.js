@@ -3,6 +3,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { ProfileProvider } from '@/components/providers/ProfileProvider';
 import PwaInstallPrompt from '@/components/pwa/PwaInstallPrompt';
 import AppSplashScreen from '@/components/pwa/AppSplashScreen';
+import NetworkStatusBanner from '@/components/pwa/NetworkStatusBanner';
 
 export const viewport = {
   themeColor: '#0F2342',
@@ -39,6 +40,7 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900 antialiased">
         <ToastProvider>
           <ProfileProvider>
+            <NetworkStatusBanner />
             <AppSplashScreen />
             {children}
             <PwaInstallPrompt />
