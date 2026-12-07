@@ -39,7 +39,8 @@ PSSMx Expols is a full-stack web application built with **Next.js 15 (JavaScript
 ├── public/
 │   ├── images/                     # Official crest & school photographs
 │   ├── icons/                      # 192x192 & 512x512 PWA app icons
-│   └── sw.js                       # Service Worker (cache + Web Push + click routing)
+│   ├── offline.html                # Branded offline fallback page with auto-retry
+│   └── sw.js                       # Service Worker (cache, offline fallback & Web Push)
 ├── supabase/migrations/            # 001..007 SQL migrations
 ├── src/
 │   ├── middleware.js               # Session refresh & /admin, /api/admin route protection
@@ -49,19 +50,21 @@ PSSMx Expols is a full-stack web application built with **Next.js 15 (JavaScript
 │   │   ├── email-templates.js      # Branded HTML email templates
 │   │   ├── formatters.js           # Naira, date, CSV/Excel/PDF exports
 │   │   ├── mailer.js               # Transactional email sender
-│   │   ├── push-server.js          # VAPID Web Push dispatcher
+│   │   ├── push-server.js          # Batched VAPID Web Push dispatcher (batch size 30)
 │   │   ├── rate-limit.js           # Per-IP sliding-window API rate limiter
 │   │   ├── security-alerts.js      # Audit, in-app, and email security telemetry
-│   │   ├── site-data.js            # Server-side public CMS/gallery loader
+│   │   ├── site-data.js            # Cached (30s ISR) public CMS/gallery loader
 │   │   └── supabase/               # client.js, server.js, admin.js
 │   ├── components/
 │   │   ├── layout/DashboardShell.js
 │   │   ├── providers/ProfileProvider.js
 │   │   ├── public/                 # PublicNav, PublicFooter, GallerySection
+│   │   ├── pwa/                    # AppSplashScreen, NetworkStatusBanner, PushNotificationManager, PwaInstallPrompt
 │   │   └── ui/StatusBadge.js
 │   └── app/
 │       ├── page.js, gallery/page.js
-│       ├── login/, register/, forgot-password/, reset-password/, claim-account/
+│       ├── api/health/route.js     # Lightweight connectivity & health check endpoint
+│       ├── login/, register/, forgot-password/, reset-password/
 │       ├── api/auth/lookup-imported/route.js
 │       ├── dashboard/              # Member portal (11 routes)
 │       └── admin/                  # Admin portal (7 routes)

@@ -17,9 +17,11 @@ Verify that the PSSMx Expols platform compiles cleanly as a production Next.js a
     - Registration form fields and locked `2014` graduation set.
     - Login, Forgot Password, and invalid invitation token handling.
     - Removal verification for `/claim-account` and `/admin/import` and backend `401` enforcement on `/api/admin/financial-reports`.
-    - PWA manifest (`/manifest.webmanifest`) and Service Worker (`/sw.js`).
+    - PWA manifest (`/manifest.webmanifest`), Service Worker (`/sw.js`), `/api/health`, and `/offline.html`.
+    - Network fallback notifications (red `"No network connection — Retrying..."` offline banner and green `"Network restored"` online banner) across desktop (`1280×720`) and Android/mobile (`360×780`) viewports.
     - HTTP security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Content-Security-Policy` with `media-src`) and unauthenticated `401` enforcement across `/api/admin/*`, `/api/chat/*`, and `/api/push/*`.
     - Mobile responsiveness (`375x812` & `360x780` viewport horizontal overflow & composer Send button check).
+    - 300-user Performance, Stress (50 → 150 → 300 concurrent VUs), and Spike (300 simultaneous requests) load testing against the production server.
 - **In Scope (Staging / Live Supabase Verification Checklist):**
   - Live Supabase Auth signup/login/invite flows, RLS enforcement, multi-month receipt uploads, admin payment approval/rejection RPCs, opening balance & financial entry flows, voice note recording/playback/deletion, 1-to-1 DMs, Android Web Push, and Realtime chat (requires configured `.env.local` pointing to a live Supabase project with `001..007` migrations applied).
 

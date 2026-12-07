@@ -61,4 +61,4 @@ PSSMx Expols is the official digital community, membership management, contribut
 - Searchable Alumni Directory respecting per-member privacy toggles, with a direct **Send Private Message** action.
 - Real-time community chat (`PSSMx Expols – 2014 General Community` + custom/committee/admin channels editable/deletable by Super Admin) with live unread count badges and 1-to-1 Private Direct Messages between any active alumni.
 - Supports presence, typing indicators, replies, image/file attachments, **Voice Note recording** (Pause, Resume, Stop, Cancel, Preview, Play), and full message/media deletion (`"This message was removed."`) for all users.
-- Installable Android PWA with Web Push notifications for new announcements, community chat, and private messages, plus document sharing and events with RSVP.
+- Installable Android PWA with Web Push notifications (batched fan-out) for new announcements, community chat, and private messages, plus document sharing, events with RSVP, and a live **Network Fallback** banner (red `"No network connection — Retrying..."` offline / green `"Network restored"` online) with an offline fallback page (`/offline.html`).

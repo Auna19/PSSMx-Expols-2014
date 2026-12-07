@@ -61,7 +61,8 @@ Shared `DashboardShell` (`src/components/layout/DashboardShell.js`) with left si
 - `/dashboard/financials`: Transparent ledger summary, Recharts bar chart (Income vs. Expenses), Approved Income & Expense tables.
 - `/dashboard/directory`: Search & state/location filters with privacy-aware profile modal.
 - `/dashboard/chat`: Community Channels (with live unread count badges, editable/deletable by Super Admin), 1-to-1 Private Direct Messages, Voice Note recording & playback (`VoiceNotePlayer`), online presence counter, typing indicator, reply threading, and image/file attachments with lightbox preview.
-- **PWA Experience:** `manifest.webmanifest`, `public/sw.js`, `AppSplashScreen` breathing logo, `PwaInstallPrompt`, and `PushNotificationManager` for Android device alerts.
+- **PWA Experience & Network Fallback:** `manifest.webmanifest`, `public/sw.js` (with `public/offline.html` navigation fallback), `NetworkStatusBanner` (live red `"No network connection — Retrying..."` offline banner and green `"Network restored"` banner), `AppSplashScreen` breathing logo, `PwaInstallPrompt`, and `PushNotificationManager` for Android device alerts.
+- **Performance & Scalability:** Public routes (`/` and `/gallery`) use 30-second ISR (`revalidate = 30`) backed by `unstable_cache` in `src/lib/site-data.js`, and Web Push delivery (`push-server.js`) batches fan-out in groups of 30 for 300+ concurrent users.
 - `/dashboard/gallery`, `/dashboard/documents`, `/dashboard/announcements`, `/dashboard/events`, `/dashboard/profile`, `/dashboard/settings`.
 
 ### Administrator Portal (`/admin/*`)
