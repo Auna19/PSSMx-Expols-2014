@@ -68,14 +68,14 @@ export async function GET(request) {
         attachments:message_attachments(*)
       `)
       .eq('group_id', groupId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(150);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    const rawMsgs = data || [];
+    const rawMsgs = (data || []).reverse();
     const pathsToSign = new Set();
     for (const m of rawMsgs) {
       if (m.is_deleted) continue;
@@ -214,8 +214,16 @@ export async function DELETE(request) {
       return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
     }
 
+    const access = await verifyGroupAccess(admin, actor, msg.group_id);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
+
     const isAdmin = ['super_admin', 'admin'].includes(actor.role);
-    if (msg.sender_id !== actor.profile.id && !isAdmin) {
+    const canDelete = access.group.is_direct
+      ? msg.sender_id === actor.profile.id
+      : msg.sender_id === actor.profile.id || isAdmin;
+    if (!canDelete) {
       return NextResponse.json(
         { error: 'You do not have permission to delete this message.' },
         { status: 403 }

@@ -38,6 +38,12 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900 antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-xl focus:bg-navy-900 focus:px-4 focus:py-2.5 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <ToastProvider>
           <ProfileProvider>
             <NetworkStatusBanner />

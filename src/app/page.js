@@ -62,6 +62,7 @@ export default async function HomePage() {
     <div className="min-h-screen flex flex-col bg-surface">
       <PublicNav active="home" />
 
+      <main id="main-content" className="flex-1">
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-navy-900 text-white">
         <div className="absolute inset-0 opacity-15">
@@ -343,6 +344,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      </main>
 
       <PublicFooter content={content} />
     </div>

@@ -53,7 +53,10 @@ export default function PwaInstallPrompt() {
   if (!visible) return null;
 
   return (
-    <div className="motion-scale-in fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-gold-400/50 bg-navy-900 p-3.5 text-white shadow-2xl">
+    <div
+      style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      className="motion-scale-in fixed left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border border-gold-400/50 bg-navy-900 p-3.5 text-white shadow-2xl"
+    >
       <div className="flex items-center gap-3">
         <img
           src="/icons/icon-192x192.png"
@@ -63,7 +66,7 @@ export default function PwaInstallPrompt() {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-white">Install PSSMx Expols App</p>
           <p className="text-[11px] text-slate-300">
-            Add to your Android home screen for instant access.
+            Add to your home screen for instant access.
           </p>
         </div>
         <button

@@ -331,7 +331,16 @@ export default function MemberFinancialsPage() {
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
+                <YAxis
+                  tick={{ fontSize: 12 }}
+                  tickFormatter={(v) =>
+                    v >= 1_000_000
+                      ? `₦${(v / 1_000_000).toFixed(1)}M`
+                      : v >= 1_000
+                        ? `₦${Math.round(v / 1_000)}k`
+                        : `₦${v}`
+                  }
+                />
                 <Tooltip formatter={(val) => formatNaira(val)} />
                 <Legend />
                 <Bar dataKey="Income" fill="#0F2342" radius={[6, 6, 0, 0]} />
@@ -347,9 +356,9 @@ export default function MemberFinancialsPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-base font-bold text-navy-900">Approved Income Ledger</h3>
           {incomeTx.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-400">No approved income entries match filters.</p>
+            <p className="py-6 text-center text-xs text-slate-500">No approved income entries match filters.</p>
           ) : (
-            <div className="max-h-96 overflow-y-auto">
+            <div className="max-h-96 overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 uppercase text-slate-500">
@@ -385,9 +394,9 @@ export default function MemberFinancialsPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-base font-bold text-navy-900">Association Expenses</h3>
           {filteredExpenses.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-400">No expenses match filters.</p>
+            <p className="py-6 text-center text-xs text-slate-500">No expenses match filters.</p>
           ) : (
-            <div className="max-h-96 overflow-y-auto">
+            <div className="max-h-96 overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 uppercase text-slate-500">

@@ -27,6 +27,7 @@ import {
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import BackButton from '@/components/ui/BackButton';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/ToastProvider';
 import PushNotificationManager from '@/components/pwa/PushNotificationManager';
 
@@ -152,7 +153,7 @@ export default function DashboardShell({ children }) {
           <img
             src="/images/logo-expols.png"
             alt="PSSMx Expols"
-            className="motion-logo-breathe h-9 w-9 rounded-lg bg-white p-0.5 object-contain"
+            className="h-9 w-9 rounded-lg bg-white p-0.5 object-contain"
           />
           <div>
             <span className="block text-sm font-bold text-white">PSSMx Expols</span>
@@ -162,7 +163,8 @@ export default function DashboardShell({ children }) {
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="rounded-lg p-1 text-slate-400 hover:bg-navy-800 lg:hidden"
+          aria-label="Close navigation menu"
+          className="rounded-lg p-2 text-slate-300 hover:bg-navy-800 lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
@@ -170,10 +172,10 @@ export default function DashboardShell({ children }) {
 
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         <div>
-          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Member Portal
           </p>
-          <nav className="space-y-1">
+          <nav aria-label="Member navigation" className="space-y-1">
             {MEMBER_NAV.map((item) => {
               const Icon = item.icon;
               const active =
@@ -184,6 +186,7 @@ export default function DashboardShell({ children }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setSidebarOpen(false)}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     active
@@ -204,7 +207,7 @@ export default function DashboardShell({ children }) {
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-gold-400">
               Administration
             </p>
-            <nav className="space-y-1">
+            <nav aria-label="Administration navigation" className="space-y-1">
               {ADMIN_NAV.filter((item) => item.roles.includes(role)).map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -215,6 +218,7 @@ export default function DashboardShell({ children }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setSidebarOpen(false)}
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                       active
@@ -290,6 +294,8 @@ export default function DashboardShell({ children }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen(!notifOpen)}
+                aria-expanded={notifOpen}
+                aria-haspopup="menu"
                 className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
                 aria-label="Notifications"
               >
@@ -302,41 +308,51 @@ export default function DashboardShell({ children }) {
               </button>
 
               {notifOpen && (
-                <div className="motion-scale-in absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50">
-                  <div className="mb-2 flex items-center justify-between px-2">
-                    <span className="text-xs font-bold text-navy-900">Notifications</span>
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={markAllRead}
-                        className="text-[11px] font-semibold text-navy-700 hover:underline"
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-slate-400">
-                        No notifications yet.
-                      </p>
-                    ) : (
-                      notifications.map((n) => (
-                        <Link
-                          key={n.id}
-                          href={n.link || '/dashboard'}
-                          onClick={() => setNotifOpen(false)}
-                          className={`block rounded-xl p-2.5 text-xs transition-colors ${
-                            n.is_read ? 'bg-white hover:bg-slate-50' : 'bg-gold-100/60 hover:bg-gold-100'
-                          }`}
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    aria-hidden="true"
+                    onClick={() => setNotifOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    className="motion-scale-in absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl z-50"
+                  >
+                    <div className="mb-2 flex items-center justify-between px-2">
+                      <span className="text-xs font-bold text-navy-900">Notifications</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllRead}
+                          className="text-[11px] font-semibold text-navy-700 hover:underline"
                         >
-                          <p className="font-semibold text-navy-900">{n.title}</p>
-                          <p className="mt-0.5 text-slate-600 line-clamp-2">{n.message}</p>
-                        </Link>
-                      ))
-                    )}
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-72 space-y-1.5 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-500">
+                          No notifications yet.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.link || '/dashboard'}
+                            onClick={() => setNotifOpen(false)}
+                            className={`block rounded-xl p-2.5 text-xs transition-colors ${
+                              n.is_read ? 'bg-white hover:bg-slate-50' : 'bg-gold-100/60 hover:bg-gold-100'
+                            }`}
+                          >
+                            <p className="font-semibold text-navy-900">{n.title}</p>
+                            <p className="mt-0.5 text-slate-600 line-clamp-2">{n.message}</p>
+                          </Link>
+                        ))
+                      )}
+                    </div>
                   </div>
-                </div>
+                </>
               )}
             </div>
 
@@ -368,8 +384,8 @@ export default function DashboardShell({ children }) {
           </div>
         </header>
 
-        <main className="motion-fade-in flex-1 p-4 sm:p-6 lg:p-8">
-          {pathname !== '/dashboard' && (
+        <main id="main-content" className="motion-fade-in flex-1 p-4 pb-20 sm:p-6 lg:p-8 lg:pb-8">
+          {pathname !== '/dashboard' && pathname !== '/dashboard/chat' && (
             <div className="mb-4">
               <BackButton
                 href={
@@ -391,48 +407,56 @@ export default function DashboardShell({ children }) {
           )}
           {children}
         </main>
+
+        {/* Sticky Mobile Bottom Tab Bar */}
+        <nav
+          aria-label="Mobile quick navigation"
+          style={{ paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))' }}
+          className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
+        >
+          {[
+            { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
+            { href: '/dashboard/contributions', label: 'Dues', icon: Wallet },
+            { href: '/dashboard/financials', label: 'Ledger', icon: PieChart },
+            { href: '/dashboard/chat', label: 'Chat', icon: MessageSquare },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active =
+              tab.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(tab.href);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[10px] font-semibold ${
+                  active ? 'text-navy-900' : 'text-slate-500'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? 'text-gold-600' : 'text-slate-500'}`} />
+                <span className="mt-0.5">{tab.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open full navigation menu"
+            className="flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[10px] font-semibold text-slate-500"
+          >
+            <Menu className="h-5 w-5 text-slate-500" />
+            <span className="mt-0.5">Menu</span>
+          </button>
+        </nav>
       </div>
 
-      {/* Logout Confirmation Modal */}
-      {logoutConfirmOpen && (
-        <div
-          onClick={() => setLogoutConfirmOpen(false)}
-          className="motion-fade-in fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="motion-scale-in w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-rose-50 p-2.5 text-rose-600">
-                <LogOut className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-navy-900">Confirm Logout</h3>
-                <p className="text-xs text-slate-500">
-                  Are you sure you want to log out of your PSSMx Expols session?
-                </p>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setLogoutConfirmOpen(false)}
-                className="motion-btn rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="motion-btn rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
-              >
-                Yes, Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        open={logoutConfirmOpen}
+        title="Confirm Logout"
+        message="Are you sure you want to log out of your PSSMx Expols session?"
+        confirmLabel="Yes, Logout"
+        onConfirm={handleLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   );
 }

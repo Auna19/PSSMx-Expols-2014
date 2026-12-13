@@ -1,6 +1,6 @@
 # Bugsheet — PSSMx Expols Alumni Platform
 
-**Date:** December 2, 2026  
+**Date:** December 12, 2026  
 
 | Bug ID | Severity | Area | Description | Root Cause | Resolution | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -8,3 +8,7 @@
 | BUG-002 | High | Build / Fonts | `next/font` failed with `getaddrinfo ENOTFOUND fonts.googleapis.com` in offline build environment. | `next/font/google` requires build-time network access to Google Fonts. | Replaced `next/font/google` in `src/app/layout.js` with standard `<link>` stylesheet tags and updated `--font-sans` in `src/app/globals.css`. | **Resolved & Verified** |
 | BUG-003 | Medium | UI / Mobile Responsiveness | `documentElement.scrollWidth > clientWidth` on `375x812` mobile viewport on `/`. | Missing `overflow-x-hidden` constraint at root `html`/`body` level. | Added `overflow-x: hidden` on `html` in `src/app/globals.css` and `overflow-x-hidden` on `body` in `src/app/layout.js`. Verified with Playwright mobile test. | **Resolved & Verified** |
 | BUG-004 | Low | E2E Test Suite | Playwright strict-mode errors on `img[src="/images/pss-gate.jpg"]` and `getByText('Registered Members')`. | Image appeared in both Hero and Gallery Preview; text substring matched both stat label and Core Values description. | Updated `tests/e2e.spec.js` to use `.first()` and `{ exact: true }`. | **Resolved & Verified** |
+| BUG-005 | Critical | Security / Auth & RLS | `register-profile` lacked session verification; `signup` could overwrite existing user password; `push/notify` lacked channel membership check; RLS allowed joining private DMs & self-updating `account_status`. | Missing session/membership checks on API routes and overly permissive `USING (TRUE)` RLS policies. | Hardened `register-profile`, `signup`, and `push/notify`; added `008_security_and_schema_fixes.sql` with scoped RLS, `prevent_profile_self_escalation` trigger, and Storage limits. | **Resolved & Verified** |
+| BUG-006 | Critical | Chat Pagination | Channels with >150 messages permanently hid new messages. | `GET /api/chat/message` queried `.order('created_at', { ascending: true }).limit(150)`. | Switched to `ascending: false` + `.limit(150)` and reversed in memory. | **Resolved & Verified** |
+| BUG-007 | High | Schema Drift | `account_status_history`, `profiles.deleted_by`, `created_by_admin`, and `member_invitations.accepted_profile_id` writes mismatched SQL schema. | Column renames/types diverged between `005` migration and API routes. | Aligned `members/action` and `create-member` inserts and added missing columns/constraints in `008_security_and_schema_fixes.sql`. | **Resolved & Verified** |
+| BUG-008 | High | Performance (300 Users) | Public `/` and `/gallery` timed out (29%–45% errors) under 50–300 concurrent users. | `force-dynamic` fired 4 live Supabase queries per visit; `formatters.js` statically imported `xlsx`/`jspdf`. | Enabled 30s ISR + `unstable_cache`, batched Web Push (30/batch), debounced Chat Realtime, and lazy-loaded `xlsx`/`jspdf`. | **Resolved & Verified** |

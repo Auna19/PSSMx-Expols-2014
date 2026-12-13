@@ -2,12 +2,22 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedActor } from '@/lib/auth-server';
 import { sendPushToUsers } from '@/lib/push-server';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request) {
   try {
     const actor = await getAuthenticatedActor();
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitAsync(`push-notify:${actor.profile.id}:${ip}`, { limit: 30, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded for notifications.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
     }
 
     const body = await request.json();
@@ -62,12 +72,28 @@ export async function POST(request) {
 
       const { data: group } = await admin
         .from('chat_groups')
-        .select('id, name, is_default, is_direct')
+        .select('id, name, group_type, is_default, is_direct')
         .eq('id', group_id)
         .maybeSingle();
 
       if (!group) {
         return NextResponse.json({ error: 'Channel not found' }, { status: 404 });
+      }
+
+      // Enforce channel membership & role authorization before dispatching notifications
+      if (group.group_type === 'admin' && !['super_admin', 'admin', 'finance_officer'].includes(actor.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      if (group.is_direct) {
+        const { data: membership } = await admin
+          .from('chat_group_members')
+          .select('group_id')
+          .eq('group_id', group_id)
+          .eq('member_id', actor.profile.id)
+          .maybeSingle();
+        if (!membership) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
       }
 
       let recipientIds = [];

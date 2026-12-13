@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, MailCheck, Upload, UserPlus } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { NIGERIAN_STATES, validateUploadFile } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import PasswordInput from '@/components/ui/PasswordInput';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -71,12 +72,14 @@ export default function RegisterPage() {
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFileChange = async (e) => {
+    const raw = e.target.files?.[0];
+    if (!raw) return;
+    const file = await compressImageIfNeeded(raw, 285);
     const check = validateUploadFile(file, 'Profile photograph');
     if (!check.valid) {
       setError(check.error);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       e.target.value = '';
       return;
     }
@@ -95,12 +98,14 @@ export default function RegisterPage() {
       return;
     }
 
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (form.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (form.password !== form.confirm_password) {
       setError('Passwords do not match.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -140,8 +145,9 @@ export default function RegisterPage() {
       }
 
       if (signupJson.requires_approval) {
-        const msg =
-          'Sign up submitted! An administrator will review and approve your membership shortly.';
+        const msg = avatarFile
+          ? 'Sign up submitted! An administrator will review and approve your membership shortly. You can upload your profile photo from My Profile once approved.'
+          : 'Sign up submitted! An administrator will review and approve your membership shortly.';
         setSuccessMsg(msg);
         toast.success(msg);
       } else {
@@ -492,7 +498,7 @@ export default function RegisterPage() {
                       required
                       value={form.password}
                       onChange={(e) => updateField('password', e.target.value)}
-                      placeholder="Minimum 6 characters"
+                      placeholder="Minimum 8 characters"
                     />
                   </div>
                   <div>

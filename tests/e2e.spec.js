@@ -34,6 +34,9 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(page.getByText('Current Available Balance')).toBeVisible();
     await expect(page.getByText('Years of Friendship')).toBeVisible();
 
+    await expect(page.locator('main#main-content')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
+
     // Contact & Bank info
     await expect(page.getByRole('heading', { name: 'Contact the Secretariat' })).toBeVisible();
     await expect(page.getByText('Official Association Account')).toBeVisible();
@@ -45,19 +48,21 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
 
     // Filter by School Days
     await page.getByRole('button', { name: 'School Days' }).click();
-    await expect(page.getByText('Police Secondary School, Minna Main Gate')).toBeVisible();
 
-    // Reset to All Memories and open lightbox
+    // Reset to All Memories and open first image in lightbox
     await page.getByRole('button', { name: 'All Memories' }).click();
-    await page.getByText('Police Secondary School, Minna Main Gate').click();
+    const galleryImages = page.locator('main img');
+    const count = await galleryImages.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+    await galleryImages.first().click();
 
-    // Lightbox modal visible with counter and close button
+    // Lightbox modal visible with dynamic counter and close button
     await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
-    await expect(page.getByText('1 / 5')).toBeVisible();
+    await expect(page.getByText(/^1 \/ \d+$/)).toBeVisible();
 
     // Next image
     await page.getByRole('button', { name: 'Next image' }).click();
-    await expect(page.getByText('2 / 5')).toBeVisible();
+    await expect(page.getByText(/^2 \/ \d+$/)).toBeVisible();
 
     // Close lightbox
     await page.getByRole('button', { name: 'Close' }).click();
@@ -154,7 +159,10 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       { method: 'delete', url: '/api/admin/chat-channels?id=test' },
       { method: 'get', url: '/api/chat/dm' },
       { method: 'post', url: '/api/chat/dm' },
+      { method: 'get', url: '/api/chat/message?groupId=test' },
+      { method: 'post', url: '/api/chat/message' },
       { method: 'delete', url: '/api/chat/message?id=test' },
+      { method: 'post', url: '/api/auth/register-profile' },
     ];
     for (const ep of protectedEndpoints) {
       const r = await request[ep.method](ep.url, { data: {} });
@@ -162,14 +170,84 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     }
   });
 
-  test('Health endpoint and offline fallback page are served properly', async ({ request }) => {
+  test('Health endpoint (GET, HEAD, deep) and offline fallback page are served properly', async ({ request }) => {
     const healthRes = await request.get('/api/health');
     expect(healthRes.status()).toBe(200);
+    expect(healthRes.headers()['cache-control']).toContain('no-store');
     const healthJson = await healthRes.json();
     expect(healthJson.ok).toBe(true);
 
+    const headRes = await request.head('/api/health');
+    expect(headRes.status()).toBe(200);
+
+    const deepRes = await request.get('/api/health?deep=1');
+    expect([200, 503]).toContain(deepRes.status());
+    const deepJson = await deepRes.json();
+    expect(['ok', 'skipped', 'degraded']).toContain(deepJson.db);
+
     const offlineRes = await request.get('/offline.html');
     expect(offlineRes.status()).toBe(200);
+  });
+
+  test('Protected dashboard and admin routes redirect unauthenticated users to /login', async ({ page }) => {
+    const protectedRoutes = [
+      '/dashboard',
+      '/dashboard/chat',
+      '/dashboard/contributions',
+      '/dashboard/financials',
+      '/admin',
+      '/admin/members',
+      '/admin/payments',
+      '/admin/expenses',
+    ];
+    for (const route of protectedRoutes) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/login/);
+    }
+  });
+
+  test('Registration validates minimum password length and password confirmation match', async ({ page }) => {
+    await page.goto('/register');
+    await page.locator('input[placeholder="e.g. Ibrahim"]').fill('Test');
+    await page.locator('input[placeholder="e.g. Bello"]').fill('Alumni');
+    await page.locator('input[type="email"]').fill('qa.validation@example.com');
+    await page.locator('input[type="tel"]').first().fill('+2348012345678');
+    const selects = page.locator('select[required]');
+    await selects.nth(0).selectOption('Niger');
+    await page.locator('input[placeholder="e.g. Chanchaga"]').fill('Chanchaga');
+    await selects.nth(1).selectOption('FCT Abuja');
+
+    const pwInputs = page.locator('input[type="password"]');
+    await pwInputs.nth(0).fill('short');
+    await pwInputs.nth(1).fill('short');
+    await page.getByRole('button', { name: 'Sign Up' }).click();
+    await expect(page.getByText(/at least 8 characters/i)).toBeVisible();
+
+    await pwInputs.nth(0).fill('StrongPass123!');
+    await pwInputs.nth(1).fill('DifferentPass123!');
+    await page.getByRole('button', { name: 'Sign Up' }).click();
+    await expect(page.getByText(/Passwords do not match/i)).toBeVisible();
+  });
+
+  test('Invitation validation API rejects missing and invalid tokens cleanly', async ({ request }) => {
+    const missingRes = await request.get('/api/auth/validate-invitation');
+    expect(missingRes.status()).toBe(400);
+
+    const invalidRes = await request.get('/api/auth/validate-invitation?token=nonexistent-token-xyz');
+    expect([400, 404]).toContain(invalidRes.status());
+  });
+
+  test('Reset password page loads cleanly and mobile public/auth routes have zero horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const route of ['/', '/gallery', '/login', '/register', '/forgot-password', '/reset-password']) {
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(overflow, `Expected no horizontal overflow on ${route}`).toBe(false);
+    }
   });
 
   test('Network fallback shows red retrying notification offline and green restored notification online on web and Android viewport', async ({

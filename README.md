@@ -32,9 +32,10 @@ In your Supabase Dashboard → **SQL Editor**, run the migration files in order:
 5. `supabase/migrations/005_simplification_and_invitations.sql`
 6. `supabase/migrations/006_push_notifications.sql`
 7. `supabase/migrations/007_direct_messages_and_chat_fixes.sql`
+8. `supabase/migrations/008_security_and_schema_fixes.sql`
 
 ### 2. Configure Environment Variables
-Copy `.env.example` to `.env.local` (and add to Vercel Project Environment Variables) with your Supabase keys, VAPID keys for Android Web Push, and optional Resend/Security alert settings:
+Create a `.env.local` file in the project root (and add the same variables to your Vercel Project Environment Variables) with your Supabase keys, VAPID keys for Android Web Push, and optional Resend/Security/Upstash settings:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
@@ -50,6 +51,10 @@ VAPID_SUBJECT=mailto:policesecondaryschool01@gmail.com
 RESEND_API_KEY=your-resend-api-key
 EMAIL_FROM=PSSMx Expols <noreply@yourdomain.com>
 SECURITY_ALERT_EMAIL=policesecondaryschool01@gmail.com
+
+# Optional: Distributed rate limiting on Vercel Serverless (Upstash Redis)
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
 ```
 
 ### 3. Run Locally
@@ -71,11 +76,13 @@ Project specifications and QA documentation live in [`docs/`](docs/):
 - `docs/01_Design_Document.md` — Architecture, PWA, database schema, and role permissions
 - `docs/02_PRD.md` — Product Requirements Document
 - `docs/03_Technical_Document.md` — API routes, Supabase setup, security, and deployment notes
-- `docs/04_Test_Cases.md`, `docs/05_Test_Plan.md`, `docs/06_Test_Report.md`, `docs/07_Test_Result.md`, `docs/08_Bugsheet.md`
+- `docs/04_Test_Cases.md`, `docs/05_Test_Plan.md`, `docs/06_Test_Report.md`, `docs/07_Test_Result.md`, `docs/08_Bugsheet.md`, `docs/09_Operations_Runbook.md`, `docs/10_API_Documentation_Postman_Guide.md`
 
-## Automated Testing & Git Pre-Push Check
-Playwright end-to-end tests (`tests/e2e.spec.js`) are wired into `.githooks/pre-push` so every `git push` automatically runs `npm run build` and `npx playwright test` locally before pushing to GitHub:
+## Automated Testing, CI & Git Pre-Push Check
+Unit tests (`tests/unit/core.test.mjs`), Playwright E2E tests (`tests/e2e.spec.js`), and 300-user load testing (`scripts/load-test.mjs`) are configured alongside GitHub Actions CI (`.github/workflows/ci.yml`) and `.githooks/pre-push`:
 ```bash
+npm run test:unit  # Run Node unit tests (rate limiter, RBAC, formatters)
 npm run test:e2e   # Run Playwright E2E suite
-npm run verify     # Run production build + Playwright E2E suite
+npm run test:load  # Run 300-user performance, stress & spike benchmark
+npm run verify     # Run unit tests + production build + Playwright E2E suite
 ```

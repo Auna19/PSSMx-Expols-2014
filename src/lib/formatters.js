@@ -1,6 +1,14 @@
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+async function loadXlsx() {
+  return await import('xlsx');
+}
+
+async function loadPdfLibs() {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable };
+}
 
 export function formatNaira(amount) {
   const num = Number(amount || 0);
@@ -34,21 +42,24 @@ export function formatDateTime(dateStr) {
   });
 }
 
-export function exportToCSV(rows, filename = 'export.csv') {
+export async function exportToCSV(rows, filename = 'export.csv') {
+  const XLSX = await loadXlsx();
   const ws = XLSX.utils.json_to_sheet(rows);
   const csv = XLSX.utils.sheet_to_csv(ws);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   triggerDownload(blob, filename);
 }
 
-export function exportToExcel(rows, filename = 'export.xlsx', sheetName = 'Data') {
+export async function exportToExcel(rows, filename = 'export.xlsx', sheetName = 'Data') {
+  const XLSX = await loadXlsx();
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
   XLSX.writeFile(wb, filename);
 }
 
-export function exportToPDF({ title, subtitle, columns, rows, filename = 'report.pdf' }) {
+export async function exportToPDF({ title, subtitle, columns, rows, filename = 'report.pdf' }) {
+  const { jsPDF, autoTable } = await loadPdfLibs();
   const doc = new jsPDF({ orientation: 'landscape' });
   doc.setFontSize(16);
   doc.setTextColor(15, 35, 66);
@@ -124,13 +135,14 @@ export function buildContributionReportFilename(startDate, endDate, ext = 'xlsx'
   return `PSSMx_Contribution_Report_${tag}${extra}.${ext}`;
 }
 
-export function exportContributionExcelReport({
+export async function exportContributionExcelReport({
   periodLabel,
   memberSummary,
   detailedTransactions,
   summary,
   filename = 'PSSMx_Contribution_Report.xlsx',
 }) {
+  const XLSX = await loadXlsx();
   const wb = XLSX.utils.book_new();
 
   // Sheet 1: Contribution Summary
@@ -226,6 +238,7 @@ export async function exportContributionPDFReport({
   summary,
   filename = 'PSSMx_Contribution_Report.pdf',
 }) {
+  const { jsPDF, autoTable } = await loadPdfLibs();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const logoDataUrl = await loadLogoDataUrl();
 

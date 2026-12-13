@@ -25,6 +25,7 @@ import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { formatDateTime } from '@/lib/formatters';
 import { validateUploadFile } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -252,6 +253,15 @@ export default function CommunityChatPage() {
     loadMessagesRef.current = loadMessages;
     loadMessages();
 
+    // Debounced reload prevents 300-user thundering herd on rapid message/attachment bursts
+    let reloadTimer = null;
+    const scheduleReload = () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => {
+        loadMessages();
+      }, 350);
+    };
+
     const channel = supabase
       .channel(`chat-group-${activeGroup.id}`, {
         config: { presence: { key: profile.id } },
@@ -265,7 +275,7 @@ export default function CommunityChatPage() {
           filter: `group_id=eq.${activeGroup.id}`,
         },
         () => {
-          loadMessages();
+          scheduleReload();
         }
       )
       .on(
@@ -276,7 +286,7 @@ export default function CommunityChatPage() {
           table: 'message_attachments',
         },
         () => {
-          loadMessages();
+          scheduleReload();
         }
       )
       .on('presence', { event: 'sync' }, () => {
@@ -333,9 +343,10 @@ export default function CommunityChatPage() {
     });
   };
 
-  const handleSelectAttachment = (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const handleSelectAttachment = async (e) => {
+    const raw = e.target.files?.[0];
+    if (!raw) return;
+    const f = await compressImageIfNeeded(raw, 285);
     const check = validateUploadFile(f, 'Attachment');
     if (!check.valid) {
       setAttachError(check.error);
@@ -905,7 +916,8 @@ export default function CommunityChatPage() {
                 <button
                   type="button"
                   onClick={() => openEditChannelModal(activeGroup)}
-                  className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                  aria-label="Edit Channel"
+                  className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
                   title="Edit Channel"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -913,7 +925,8 @@ export default function CommunityChatPage() {
                 <button
                   type="button"
                   onClick={() => setDeleteChannelTarget(activeGroup)}
-                  className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                  aria-label="Delete Channel"
+                  className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
                   title="Delete Channel"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -922,22 +935,35 @@ export default function CommunityChatPage() {
             )}
           </div>
           <div className="relative w-full sm:w-56">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
+              aria-label="Search messages"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search messages..."
-              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-navy-700"
+              className="w-full rounded-xl border border-slate-200 py-1.5 pl-8 pr-8 text-xs focus:border-navy-700"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear message search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:text-navy-900"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Messages Feed */}
         <div className="flex-1 space-y-4 overflow-y-auto bg-surface p-5">
           {visibleMessages.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-xs text-slate-400">
-              No messages yet. Start the conversation!
+            <div className="flex h-full items-center justify-center text-xs text-slate-500">
+              {searchQuery.trim()
+                ? 'No messages match your search.'
+                : 'No messages yet. Start the conversation!'}
             </div>
           ) : (
             visibleMessages.map((m) => {

@@ -9,7 +9,11 @@ export default function AppSplashScreen() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (window.sessionStorage.getItem(SPLASH_KEY)) {
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    if (!isStandalone || window.sessionStorage.getItem(SPLASH_KEY)) {
       setPhase('done');
       return;
     }
@@ -17,8 +21,8 @@ export default function AppSplashScreen() {
     window.sessionStorage.setItem(SPLASH_KEY, '1');
     setPhase('visible');
 
-    const fadeTimer = setTimeout(() => setPhase('fading'), 950);
-    const doneTimer = setTimeout(() => setPhase('done'), 1350);
+    const fadeTimer = setTimeout(() => setPhase('fading'), 650);
+    const doneTimer = setTimeout(() => setPhase('done'), 950);
 
     return () => {
       clearTimeout(fadeTimer);

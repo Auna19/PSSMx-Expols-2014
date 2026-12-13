@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function GET(request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`invite-check:${ip}`, { limit: 25, windowMs: 5 * 60_000 });
+    const rl = await checkRateLimitAsync(`invite-check:${ip}`, { limit: 25, windowMs: 5 * 60_000 });
     if (!rl.allowed) {
       await reportSecurityEvent({
         event: 'invitation_token_bruteforce_attempt',

@@ -23,7 +23,7 @@ export default function PublicNav({ active = 'home' }) {
             <img
               src="/images/logo-expols.png"
               alt="PSSMx Expols Official Crest"
-              className="motion-logo-breathe h-11 w-11 rounded-lg bg-white object-contain p-0.5 shadow-sm ring-1 ring-slate-200"
+              className="h-11 w-11 rounded-lg bg-white object-contain p-0.5 shadow-sm ring-1 ring-slate-200"
             />
             <img
               src="/images/logo-pss.jpg"
@@ -41,11 +41,12 @@ export default function PublicNav({ active = 'home' }) {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
           {links.map((item) => (
             <Link
               key={item.key}
               href={item.href}
+              aria-current={active === item.key ? 'page' : undefined}
               className={`relative py-1 text-sm font-medium transition-colors duration-200 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:origin-left after:rounded-full after:bg-gold-500 after:transition-transform after:duration-200 ${
                 active === item.key
                   ? 'text-navy-900 font-semibold after:scale-x-100'
@@ -75,6 +76,7 @@ export default function PublicNav({ active = 'home' }) {
         <button
           type="button"
           onClick={() => setOpen(!open)}
+          aria-expanded={open}
           className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
           aria-label="Toggle Menu"
         >

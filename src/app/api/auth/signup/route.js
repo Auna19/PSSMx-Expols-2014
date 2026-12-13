@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 import { reportSecurityEvent } from '@/lib/security-alerts';
 
 export async function POST(request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`signup:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
+    const rl = await checkRateLimitAsync(`signup:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
     if (!rl.allowed) {
       await reportSecurityEvent({
         event: 'signup_rate_limit_exceeded',
@@ -99,29 +99,39 @@ export async function POST(request) {
     });
 
     if (createErr) {
-      if (/already/i.test(createErr.message || '')) {
+      // Only finalize an unprofiled invite shell if the caller holds a valid invitation token
+      // AND the existing auth user has never signed in before (prevents account takeover).
+      if (validInvite && /already/i.test(createErr.message || '')) {
         const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
         const existingAuth = (listData?.users || []).find(
-          (u) => (u.email || '').toLowerCase() === cleanEmail
+          (u) => (u.email || '').toLowerCase() === cleanEmail && !u.last_sign_in_at
         );
         if (existingAuth) {
-          const { error: updAuthErr } = await admin.auth.admin.updateUserById(existingAuth.id, {
-            password,
-            email_confirm: true,
-            user_metadata: {
-              first_name: first_name.trim(),
-              last_name: last_name.trim(),
-            },
-          });
-          if (!updAuthErr) {
-            userId = existingAuth.id;
+          const { data: existingProf } = await admin
+            .from('profiles')
+            .select('id')
+            .eq('user_id', existingAuth.id)
+            .maybeSingle();
+
+          if (!existingProf) {
+            const { error: updAuthErr } = await admin.auth.admin.updateUserById(existingAuth.id, {
+              password,
+              email_confirm: true,
+              user_metadata: {
+                first_name: first_name.trim(),
+                last_name: last_name.trim(),
+              },
+            });
+            if (!updAuthErr) {
+              userId = existingAuth.id;
+            }
           }
         }
       }
       if (!userId) {
         return NextResponse.json(
-          { error: createErr.message || 'Could not create user account.' },
-          { status: 400 }
+          { error: 'An account with this email already exists. Please sign in or reset your password.' },
+          { status: 409 }
         );
       }
     } else if (!created?.user) {

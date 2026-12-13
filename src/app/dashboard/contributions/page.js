@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
+  Copy,
   FileUp,
   History,
   Plus,
@@ -13,11 +15,14 @@ import {
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import {
+  DEFAULT_SITE_CONTENT,
   MONTHLY_DUES_AMOUNT,
   generateContributionMonths,
   validateUploadFile,
 } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import { formatDate, formatNaira } from '@/lib/formatters';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -28,6 +33,8 @@ export default function MyContributionsPage() {
   const [selectedYear, setSelectedYear] = useState(2026);
   const [monthsRecords, setMonthsRecords] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [bankDetails, setBankDetails] = useState(DEFAULT_SITE_CONTENT.contact);
+  const [copiedAccount, setCopiedAccount] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Payment Modal State
@@ -49,7 +56,7 @@ export default function MyContributionsPage() {
       return;
     }
     const supabase = createClient();
-    const [cmRes, subRes] = await Promise.all([
+    const [cmRes, subRes, settingsRes] = await Promise.all([
       supabase
         .from('contribution_months')
         .select('*')
@@ -61,7 +68,11 @@ export default function MyContributionsPage() {
         .select('*')
         .eq('member_id', profile.id)
         .order('created_at', { ascending: false }),
+      supabase.from('site_settings').select('value').eq('key', 'contact').maybeSingle(),
     ]);
+    if (settingsRes?.data?.value) {
+      setBankDetails((prev) => ({ ...prev, ...settingsRes.data.value }));
+    }
     setMonthsRecords(cmRes.data || []);
     setSubmissions(subRes.data || []);
     setLoading(false);
@@ -216,6 +227,44 @@ export default function MyContributionsPage() {
         </button>
       </div>
 
+      {/* Official Association Bank Account Card */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gold-400/40 bg-navy-900 p-5 text-white shadow-sm sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3">
+          <div className="rounded-xl bg-gold-500/20 p-2.5 text-gold-400">
+            <Building2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gold-400">
+              Official Association Account
+            </p>
+            <p className="mt-1 text-sm font-bold text-white">
+              {bankDetails?.bank_name || 'Association Bank'} &bull;{' '}
+              <span className="font-mono text-gold-400">
+                {bankDetails?.account_number || 'Contact Secretariat'}
+              </span>
+            </p>
+            <p className="text-xs text-slate-300">
+              {bankDetails?.account_name || 'PSSMx Expols 2014 Alumni Association'}
+            </p>
+          </div>
+        </div>
+        {bankDetails?.account_number && (
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(bankDetails.account_number).catch(() => {});
+              setCopiedAccount(true);
+              toast.success('Account number copied to clipboard.');
+              setTimeout(() => setCopiedAccount(false), 2000);
+            }}
+            className="motion-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>{copiedAccount ? 'Copied!' : 'Copy Account Number'}</span>
+          </button>
+        )}
+      </div>
+
       {/* Year-Based Monthly Contribution Tracker */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -288,7 +337,7 @@ export default function MyContributionsPage() {
         </div>
 
         {loading ? (
-          <p className="py-6 text-center text-xs text-slate-500">Loading payment history...</p>
+          <SkeletonRows rows={4} />
         ) : submissions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
             No payment submissions yet. Click &ldquo;Submit Payment&rdquo; to pay for one or more
@@ -456,19 +505,20 @@ export default function MyContributionsPage() {
                   <label className="block text-xs font-semibold text-slate-700">
                     Upload Payment Receipt (Image or PDF) *
                   </label>
-                  <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted formats: JPG, PNG, or PDF." />
+                  <UploadInfoHint text="Images are automatically compressed under 300 KB. Accepted formats: JPG, PNG, or PDF (max 300 KB)." />
                 </div>
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center hover:border-navy-700">
-                  <FileUp className="h-6 w-6 text-slate-400" />
+                  <FileUp className="h-6 w-6 text-slate-500" />
                   <span className="mt-2 text-xs font-semibold text-navy-900">
                     {receiptFile ? receiptFile.name : 'Click to select receipt image or PDF'}
                   </span>
                   <input
                     type="file"
                     accept="image/*,.pdf"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
+                    onChange={async (e) => {
+                      const raw = e.target.files?.[0];
+                      if (!raw) return;
+                      const f = await compressImageIfNeeded(raw, 285);
                       const check = validateUploadFile(f, 'Payment receipt');
                       if (!check.valid) {
                         setError(check.error);

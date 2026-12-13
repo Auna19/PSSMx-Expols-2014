@@ -1,8 +1,28 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request) {
   try {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitAsync(`register-profile:${ip}`, { limit: 10, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user: sessionUser },
+    } = await supabase.auth.getUser();
+
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
     const body = await request.json();
     const {
       user_id,
@@ -25,6 +45,10 @@ export async function POST(request) {
 
     if (!user_id || !first_name || !last_name || !email) {
       return NextResponse.json({ error: 'Missing required registration fields.' }, { status: 400 });
+    }
+
+    if (sessionUser.id !== user_id || (sessionUser.email || '').toLowerCase() !== email.trim().toLowerCase()) {
+      return NextResponse.json({ error: 'Forbidden: session does not match registration target.' }, { status: 403 });
     }
 
     const admin = createAdminClient();

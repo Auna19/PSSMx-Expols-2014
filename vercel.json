@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/push/notify/route.js": {
+      "maxDuration": 30
+    },
+    "src/app/api/admin/financial-reports/route.js": {
+      "maxDuration": 30
+    }
+  }
+}

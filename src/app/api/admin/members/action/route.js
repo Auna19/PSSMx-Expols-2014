@@ -87,10 +87,9 @@ export async function POST(request) {
       await Promise.all([
         admin.from('account_status_history').insert({
           profile_id,
-          previous_status: target.account_status,
-          new_status: 'suspended',
+          action: 'suspended',
           reason: cleanReason,
-          acted_by: actor.profile.id,
+          performed_by: actor.profile.id,
         }),
         admin.from('audit_logs').insert({
           actor_id: actor.profile.id,
@@ -135,10 +134,9 @@ export async function POST(request) {
       await Promise.all([
         admin.from('account_status_history').insert({
           profile_id,
-          previous_status: target.account_status,
-          new_status: 'active',
+          action: 'restored',
           reason: String(reason || '').trim() || 'Account restored by administrator',
-          acted_by: actor.profile.id,
+          performed_by: actor.profile.id,
         }),
         admin.from('audit_logs').insert({
           actor_id: actor.profile.id,
@@ -207,10 +205,9 @@ export async function POST(request) {
       await Promise.all([
         admin.from('account_status_history').insert({
           profile_id,
-          previous_status: target.account_status,
-          new_status: 'deleted',
+          action: 'deleted',
           reason: cleanReason,
-          acted_by: actor.profile.id,
+          performed_by: actor.profile.id,
         }),
         admin.from('audit_logs').insert({
           actor_id: actor.profile.id,

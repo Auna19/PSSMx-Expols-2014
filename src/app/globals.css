@@ -41,6 +41,16 @@
     display: none;
   }
 
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid #1E4278;
+    outline-offset: 2px;
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
@@ -51,15 +61,6 @@
       color var(--duration-fast) ease,
       box-shadow var(--duration-fast) ease,
       opacity var(--duration-fast) ease;
-  }
-
-  button:not(:disabled):not([class*="-translate-y-"]):hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px -4px rgba(15, 35, 66, 0.16);
-  }
-
-  button:not(:disabled):not([class*="-translate-y-"]):active {
-    transform: translateY(0) scale(0.985);
   }
 
   button:disabled {
@@ -225,7 +226,10 @@
   .motion-scale-in,
   .motion-skeleton,
   .motion-logo-breathe,
-  .motion-logo-ring {
+  .motion-logo-ring,
+  .animate-bounce,
+  .animate-pulse,
+  .animate-spin {
     animation: none !important;
   }
 

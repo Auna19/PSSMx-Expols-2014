@@ -86,7 +86,7 @@ export async function POST(request) {
         occupation: body.occupation?.trim() || null,
         company: body.company?.trim() || null,
         account_status: accountStatus,
-        created_by_admin: true,
+        created_by_admin: actor.profile.id,
         is_claimed: true,
         is_deleted: false,
       })
@@ -119,7 +119,7 @@ export async function POST(request) {
       );
     }
 
-    const origin = (request.headers.get('origin') || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const origin = (process.env.NEXT_PUBLIC_SITE_URL || request.headers.get('origin') || 'http://localhost:3000').replace(/\/$/, '');
     const { data: linkData } = await admin.auth.admin.generateLink({
       type: 'recovery',
       email: cleanEmail,
@@ -148,10 +148,9 @@ export async function POST(request) {
     await Promise.all([
       admin.from('account_status_history').insert({
         profile_id: profile.id,
-        previous_status: null,
-        new_status: accountStatus,
+        action: 'created_by_admin',
         reason: 'Account created by administrator',
-        acted_by: actor.profile.id,
+        performed_by: actor.profile.id,
       }),
       admin.from('audit_logs').insert({
         actor_id: actor.profile.id,
