@@ -120,42 +120,50 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-navy-900">Administrator Overview</h1>
           <p className="text-xs text-slate-500">
             Manage members, invitations, payment verifications, and association finances.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:flex-nowrap sm:items-center sm:gap-2">
           {canVerifyPayments && (
             <Link
               href="/admin/payments"
-              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+              className="motion-btn inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-navy-900 px-2.5 py-2 text-[11px] font-bold text-white hover:bg-navy-800 sm:px-3 sm:py-2.5 sm:text-xs"
             >
-              <CheckSquare className="h-4 w-4 text-gold-400" />
-              <span>Review Payments ({stats.pendingSubmissions})</span>
+              <CheckSquare className="h-3.5 w-3.5 shrink-0 text-gold-400 sm:h-4 sm:w-4" />
+              <span className="truncate">
+                <span className="hidden sm:inline">Review </span>Payments ({stats.pendingSubmissions})
+              </span>
             </Link>
           )}
           {canSetOpening && (!hasOpening || role === 'super_admin') && (
             <button
               type="button"
               onClick={() => setOpeningModalOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl border border-navy-900 bg-white px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-50"
+              title={hasOpening ? 'Correct Opening Balance' : 'Set Opening Balance'}
+              className="motion-btn inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-navy-900 bg-white px-2.5 py-2 text-[11px] font-bold text-navy-900 hover:bg-slate-50 sm:px-3 sm:py-2.5 sm:text-xs"
             >
-              <Landmark className="h-4 w-4 text-gold-600" />
-              <span>{hasOpening ? 'Correct Opening Balance' : 'Set Opening Balance'}</span>
+              <Landmark className="h-3.5 w-3.5 shrink-0 text-gold-600 sm:h-4 sm:w-4" />
+              <span className="truncate">
+                {hasOpening ? 'Opening Balance' : 'Set Opening'}
+              </span>
             </button>
           )}
           {canAddEntry && (
             <button
               type="button"
               onClick={() => setEntryModalOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-bold text-navy-950 hover:bg-gold-400"
+              className="motion-btn inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gold-500 px-2.5 py-2 text-[11px] font-bold text-navy-950 hover:bg-gold-400 sm:px-3 sm:py-2.5 sm:text-xs"
             >
-              <Plus className="h-4 w-4" />
-              <span>Add Financial Entry</span>
+              <Plus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+              <span className="truncate">
+                <span className="hidden sm:inline">Add Financial </span>
+                <span className="sm:hidden">Add </span>Entry
+              </span>
             </button>
           )}
         </div>
