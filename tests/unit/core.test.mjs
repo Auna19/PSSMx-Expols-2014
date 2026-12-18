@@ -14,6 +14,7 @@ import {
   MONTHLY_DUES_AMOUNT,
   MAX_UPLOAD_SIZE_BYTES,
   NIGERIAN_STATES,
+  DEFAULT_SITE_CONTENT,
 } from '../../src/lib/constants.js';
 import {
   formatNaira,
@@ -126,6 +127,14 @@ describe('RBAC, Constants & Upload Validation (src/lib/constants.js)', () => {
     assert.equal(NIGERIAN_STATES.length, 38);
     assert.ok(NIGERIAN_STATES.includes('Niger'));
     assert.ok(NIGERIAN_STATES.includes('FCT Abuja'));
+  });
+
+  it('defines complete Official Bank Account fields including account_name in DEFAULT_SITE_CONTENT', () => {
+    assert.ok(DEFAULT_SITE_CONTENT.contact.bank_name);
+    assert.ok(DEFAULT_SITE_CONTENT.contact.account_name);
+    assert.ok(DEFAULT_SITE_CONTENT.contact.account_number);
+    assert.ok(DEFAULT_SITE_CONTENT.contact.email);
+    assert.ok(DEFAULT_SITE_CONTENT.contact.phone);
   });
 });
 

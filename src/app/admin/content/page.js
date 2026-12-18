@@ -197,23 +197,42 @@ export default function AdminContentPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Bank Name</label>
+              <label htmlFor="contact-bank-name" className="mb-1 block text-xs font-semibold text-slate-700">
+                Bank Name
+              </label>
               <input
+                id="contact-bank-name"
                 type="text"
-                value={content.contact.bank_name}
+                value={content.contact.bank_name || ''}
                 onChange={(e) => updateSection('contact', 'bank_name', e.target.value)}
                 placeholder="e.g. First Bank of Nigeria"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-navy-700"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Account Number</label>
+              <label htmlFor="contact-account-name" className="mb-1 block text-xs font-semibold text-slate-700">
+                Account Name
+              </label>
               <input
+                id="contact-account-name"
                 type="text"
-                value={content.contact.account_number}
+                value={content.contact.account_name || ''}
+                onChange={(e) => updateSection('contact', 'account_name', e.target.value)}
+                placeholder="e.g. PSSMx Expols 2014 Alumni Association"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-navy-700"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="contact-account-number" className="mb-1 block text-xs font-semibold text-slate-700">
+                Account Number
+              </label>
+              <input
+                id="contact-account-number"
+                type="text"
+                value={content.contact.account_number || ''}
                 onChange={(e) => updateSection('contact', 'account_number', e.target.value)}
                 placeholder="10-digit NUBAN account number"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-navy-700"
               />
             </div>
           </div>

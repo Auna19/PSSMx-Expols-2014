@@ -40,6 +40,9 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     // Contact & Bank info
     await expect(page.getByRole('heading', { name: 'Contact the Secretariat' })).toBeVisible();
     await expect(page.getByText('Official Association Account')).toBeVisible();
+    await expect(page.getByText('Bank Name', { exact: true })).toBeVisible();
+    await expect(page.getByText('Account Name', { exact: true })).toBeVisible();
+    await expect(page.getByText('Account Number', { exact: true })).toBeVisible();
   });
 
   test('Public gallery category filters and fullscreen lightbox work', async ({ page }) => {

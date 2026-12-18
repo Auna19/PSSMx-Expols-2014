@@ -14,6 +14,7 @@
 | TC-PUB-04 | Gallery Fullscreen Lightbox | Playwright E2E | Click first photo on `/gallery`, click `Next image`, click `Close` | Lightbox opens showing dynamic counter (`1 / N`), advances to `2 / N`, and closes cleanly. |
 | TC-PUB-05 | Multi-Route Mobile Responsiveness | Playwright E2E | Resize viewport to `375×812` & `360×780`, load `/`, `/gallery`, `/login`, `/register` | `documentElement.scrollWidth <= documentElement.clientWidth` (zero horizontal overflow across all public & auth routes). |
 | TC-PUB-06 | Legacy Data Import / Claim Removal | Playwright E2E | Visit `/claim-account`, `/admin/import`, `/login`, `/register` | `/claim-account` returns `404`; `/admin/import` redirects to `/login`; zero `"Claim Imported"` references anywhere. |
+| TC-CMS-01 | Admin Website Content — Official Bank Account Name | Node Unit + Playwright E2E + Live UAT | Open `/admin/content` → Contact & Official Bank Account; edit `Bank Name`, `Account Name`, `Account Number` and save; inspect `/` and `/dashboard/contributions` | `Account Name` field saves to `site_settings.contact.account_name` and displays accurately alongside `Bank Name` and `Account Number` on the Landing Page and Contributions page. |
 
 ---
 
