@@ -741,7 +741,7 @@ export default function CommunityChatPage() {
     : activeGroup?.description || '';
 
   return (
-    <div className="flex h-[calc(100dvh-7.5rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-row">
+    <div className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[calc(100dvh-7.5rem)] lg:flex-row">
       {/* Left Sidebar: Community Channels + Direct Messages */}
       <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 lg:w-76 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -1266,8 +1266,8 @@ export default function CommunityChatPage() {
 
       {/* Create / Edit Channel Modal */}
       {channelModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="text-base font-bold text-navy-900">
               {editingChannel ? 'Edit Community Channel' : 'Create Chat Channel'}
             </h3>
@@ -1329,11 +1329,11 @@ export default function CommunityChatPage() {
 
       {/* Direct Message Alumni Picker Modal */}
       {dmPickerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-900">Start Private Message</h3>
-              <button type="button" onClick={() => setDmPickerOpen(false)}>
+              <button type="button" onClick={() => setDmPickerOpen(false)} aria-label="Close private message picker">
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
@@ -1402,7 +1402,7 @@ export default function CommunityChatPage() {
       {lightboxImage && (
         <div
           onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/90 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/90 p-4 backdrop-blur-xs"
         >
           <button
             type="button"

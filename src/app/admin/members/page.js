@@ -699,8 +699,8 @@ export default function AdminMembersPage() {
 
       {/* Invite Member Modal */}
       {inviteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-900">Invite Member</h3>
               <button type="button" onClick={() => setInviteOpen(false)}>
@@ -774,8 +774,8 @@ export default function AdminMembersPage() {
 
       {/* Create Member Account Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-900">Create Member Account</h3>
               <button type="button" onClick={() => setCreateOpen(false)}>
@@ -914,8 +914,8 @@ export default function AdminMembersPage() {
 
       {/* Suspend Member Modal */}
       {suspendTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="text-base font-bold text-navy-900">
               Suspend {suspendTarget.first_name} {suspendTarget.last_name}
             </h3>
@@ -960,8 +960,8 @@ export default function AdminMembersPage() {
 
       {/* Delete Member Modal (Super Admin Only) */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="text-base font-bold text-rose-700">
               Delete Member Account
             </h3>
@@ -1021,8 +1021,8 @@ export default function AdminMembersPage() {
 
       {/* Assign Permissions Modal (Super Admin Only) */}
       {permTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="text-base font-bold text-navy-900">
               Permissions for {permTarget.first_name} {permTarget.last_name}
             </h3>
@@ -1064,8 +1064,8 @@ export default function AdminMembersPage() {
 
       {/* Copyable Link Modal */}
       {generatedLinkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="text-base font-bold text-navy-900">{generatedLinkModal.title}</h3>
             <p className="mt-1 text-xs text-slate-500">{generatedLinkModal.subtitle}</p>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
@@ -1104,8 +1104,8 @@ export default function AdminMembersPage() {
 
       {/* Contribution History Modal */}
       {historyMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4">
-          <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-900">
                 Contribution History — {historyMember.first_name} {historyMember.last_name}

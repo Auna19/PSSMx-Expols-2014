@@ -386,8 +386,8 @@ export default function MyContributionsPage() {
 
       {/* Submit Payment Modal */}
       {modalOpen && (
-        <div className="motion-fade-in fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
-          <div className="motion-scale-in max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
+        <div className="motion-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="motion-scale-in max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-8">
             <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
                 <Receipt className="h-5 w-5 text-navy-900" />

@@ -296,4 +296,33 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(banner).toHaveAttribute('data-status', 'restored');
     await expect(banner).toContainText('Network restored');
   });
+
+  test('Multi-screen responsiveness (360px, 390px, 768px, 1440px) and modal z-index stacking above sticky header', async ({
+    page,
+  }) => {
+    const viewports = [
+      { name: 'Android 360', width: 360, height: 780 },
+      { name: 'iPhone 390', width: 390, height: 844 },
+      { name: 'Tablet 768', width: 768, height: 1024 },
+      { name: 'Desktop 1440', width: 1440, height: 900 },
+    ];
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/gallery', { waitUntil: 'domcontentloaded' });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(overflow, `Overflow on /gallery at ${vp.name}`).toBe(false);
+
+      // Open lightbox modal and verify Close button is unobstructed & above sticky header
+      await page.locator('main img').first().click();
+      const closeBtn = page.getByRole('button', { name: 'Close' });
+      await expect(closeBtn).toBeVisible();
+      const box = await closeBtn.boundingBox();
+      expect(box && box.y >= 0 && box.x + box.width <= vp.width, `Close button clipped at ${vp.name}`).toBe(true);
+      await closeBtn.click();
+      await expect(closeBtn).not.toBeVisible();
+    }
+  });
 });

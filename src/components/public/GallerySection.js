@@ -106,7 +106,7 @@ export default function GallerySection({ items = [], limit = null }) {
       {lightboxIndex !== null && visibleItems[lightboxIndex] && (
         <div
           onClick={closeLightbox}
-          className="motion-fade-in fixed inset-0 z-50 flex items-center justify-center bg-navy-950/95 p-4 backdrop-blur-sm"
+          className="motion-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/95 p-4 backdrop-blur-sm"
         >
           <button
             type="button"

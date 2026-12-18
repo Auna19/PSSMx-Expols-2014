@@ -184,8 +184,8 @@ export default function AdminPaymentsPage() {
 
       {/* Review Modal */}
       {selected && (
-        <div className="motion-fade-in fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-xs">
-          <div className="motion-scale-in max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="motion-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-xs">
+          <div className="motion-scale-in max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-bold text-navy-900">
