@@ -23,6 +23,12 @@ import {
   formatReportPeriodLabel,
   buildContributionReportFilename,
 } from '../../src/lib/formatters.js';
+import {
+  mergePrivacySettings,
+  mergeNotificationPreferences,
+  shouldShowDirectoryField,
+  shouldDeliverNotification,
+} from '../../src/lib/preferences.js';
 
 describe('Rate Limiter (src/lib/rate-limit.js)', () => {
   beforeEach(() => {
@@ -173,6 +179,42 @@ describe('Formatters & Report Builders (src/lib/formatters.js)', () => {
     assert.equal(
       buildContributionReportFilename('', '', 'pdf', 'Summary'),
       'PSSMx_Contribution_Report_All_Periods_Summary.pdf'
+    );
+  });
+});
+
+describe('Directory Privacy & Notification Preferences (src/lib/preferences.js)', () => {
+  it('merges defaults and enforces Alumni Directory Privacy toggles accurately', () => {
+    const defaults = mergePrivacySettings(null);
+    assert.equal(defaults.show_email, false);
+    assert.equal(defaults.show_phone, true);
+
+    assert.equal(shouldShowDirectoryField({}, 'email'), false);
+    assert.equal(shouldShowDirectoryField({ show_email: true }, 'email'), true);
+    assert.equal(shouldShowDirectoryField({ show_phone: false }, 'phone'), false);
+    assert.equal(shouldShowDirectoryField({ show_whatsapp: false }, 'whatsapp'), false);
+    assert.equal(shouldShowDirectoryField({ show_location: false }, 'location'), false);
+    assert.equal(shouldShowDirectoryField({ show_occupation: false }, 'occupation'), false);
+  });
+
+  it('enforces Notification Preferences for announcements, chat, payments, reminders, and security alerts', () => {
+    const defaults = mergeNotificationPreferences(null);
+    assert.equal(defaults.in_app_chat, true);
+    assert.equal(defaults.email_announcements, true);
+
+    assert.equal(shouldDeliverNotification({ email_announcements: false }, 'announcement'), false);
+    assert.equal(shouldDeliverNotification({ email_announcements: false }, 'event'), false);
+    assert.equal(shouldDeliverNotification({ in_app_chat: false }, 'chat'), false);
+    assert.equal(shouldDeliverNotification({ in_app_chat: false }, 'direct_message'), false);
+    assert.equal(shouldDeliverNotification({ email_payments: false }, 'payment_approved'), false);
+    assert.equal(shouldDeliverNotification({ contribution_reminders: false }, 'contribution_reminder'), false);
+    // Security alerts must always deliver regardless of user preferences
+    assert.equal(
+      shouldDeliverNotification(
+        { email_announcements: false, in_app_chat: false, email_payments: false, contribution_reminders: false },
+        'security_alert'
+      ),
+      true
     );
   });
 });

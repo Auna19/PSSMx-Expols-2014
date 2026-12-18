@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedActor } from '@/lib/auth-server';
 import { sendPushToUsers } from '@/lib/push-server';
 import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
+import { shouldDeliverNotification } from '@/lib/preferences';
 
 export async function POST(request) {
   try {
@@ -35,12 +36,14 @@ export async function POST(request) {
 
       const { data: activeMembers } = await admin
         .from('profiles')
-        .select('id')
+        .select('id, notification_preferences')
         .eq('account_status', 'active')
         .eq('is_deleted', false)
         .neq('id', actor.profile.id);
 
-      const recipientIds = (activeMembers || []).map((m) => m.id);
+      const recipientIds = (activeMembers || [])
+        .filter((m) => shouldDeliverNotification(m.notification_preferences, 'announcement'))
+        .map((m) => m.id);
 
       if (recipientIds.length > 0) {
         await admin.from('notifications').insert(
@@ -100,18 +103,22 @@ export async function POST(request) {
       if (group.is_default) {
         const { data: activeMembers } = await admin
           .from('profiles')
-          .select('id')
+          .select('id, notification_preferences')
           .eq('account_status', 'active')
           .eq('is_deleted', false)
           .neq('id', actor.profile.id);
-        recipientIds = (activeMembers || []).map((m) => m.id);
+        recipientIds = (activeMembers || [])
+          .filter((m) => shouldDeliverNotification(m.notification_preferences, 'chat'))
+          .map((m) => m.id);
       } else {
         const { data: members } = await admin
           .from('chat_group_members')
-          .select('member_id')
+          .select('member_id, member:profiles!member_id(notification_preferences)')
           .eq('group_id', group_id)
           .neq('member_id', actor.profile.id);
-        recipientIds = (members || []).map((m) => m.member_id);
+        recipientIds = (members || [])
+          .filter((m) => shouldDeliverNotification(m.member?.notification_preferences, 'chat'))
+          .map((m) => m.member_id);
       }
 
       const preview = String(message || 'Sent an attachment').trim().slice(0, 140);

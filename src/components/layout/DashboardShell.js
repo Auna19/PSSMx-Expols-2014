@@ -30,6 +30,7 @@ import BackButton from '@/components/ui/BackButton';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/ToastProvider';
 import PushNotificationManager from '@/components/pwa/PushNotificationManager';
+import { shouldDeliverNotification } from '@/lib/preferences';
 
 const MEMBER_NAV = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -95,6 +96,9 @@ export default function DashboardShell({ children }) {
         },
         (payload) => {
           setNotifications((prev) => [payload.new, ...prev.slice(0, 11)]);
+          if (!shouldDeliverNotification(profile?.notification_preferences, payload.new?.type)) {
+            return;
+          }
           toast.info(payload.new.message, payload.new.title);
           if (
             typeof window !== 'undefined' &&

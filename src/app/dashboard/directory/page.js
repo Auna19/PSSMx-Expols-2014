@@ -6,6 +6,7 @@ import { Briefcase, Mail, MapPin, MessageCircle, Phone, Search, User, X } from '
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { NIGERIAN_STATES } from '@/lib/constants';
+import { shouldShowDirectoryField } from '@/lib/preferences';
 
 export default function AlumniDirectoryPage() {
   const { profile } = useProfile();
@@ -48,9 +49,10 @@ export default function AlumniDirectoryPage() {
         (m.first_name || '').toLowerCase().includes(q) ||
         (m.last_name || '').toLowerCase().includes(q) ||
         fullName.includes(q);
-      const matchesOrigin = !stateOriginFilter || m.state_of_origin === stateOriginFilter;
-      const matchesCurrent = !currentStateFilter || m.current_state === currentStateFilter;
-      const matchesLoc = !loc || (m.current_location || '').toLowerCase().includes(loc);
+      const showLoc = shouldShowDirectoryField(m.privacy_settings, 'location');
+      const matchesOrigin = !stateOriginFilter || (showLoc && m.state_of_origin === stateOriginFilter);
+      const matchesCurrent = !currentStateFilter || (showLoc && m.current_state === currentStateFilter);
+      const matchesLoc = !loc || (showLoc && (m.current_location || '').toLowerCase().includes(loc));
       return matchesName && matchesOrigin && matchesCurrent && matchesLoc;
     });
   }, [members, search, stateOriginFilter, currentStateFilter, locationFilter]);
@@ -144,11 +146,11 @@ export default function AlumniDirectoryPage() {
                       {m.first_name} {m.middle_name ? `${m.middle_name} ` : ''}
                       {m.last_name}
                     </h3>
-                    {priv.show_occupation !== false && m.occupation && (
+                    {shouldShowDirectoryField(priv, 'occupation') && m.occupation && (
                       <p className="truncate text-xs text-slate-600">{m.occupation}</p>
                     )}
-                    {priv.show_location !== false && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+                    {shouldShowDirectoryField(priv, 'location') && (
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
                         <MapPin className="h-3 w-3" />
                         <span>
                           {m.current_location || '—'}, {m.current_state || '—'}
@@ -207,7 +209,7 @@ export default function AlumniDirectoryPage() {
             </div>
 
             <div className="mt-5 space-y-3 text-xs text-slate-700">
-              {selectedMember.privacy_settings?.show_occupation !== false &&
+              {shouldShowDirectoryField(selectedMember.privacy_settings, 'occupation') &&
                 (selectedMember.occupation || selectedMember.company) && (
                   <div className="flex items-center gap-2.5">
                     <Briefcase className="h-4 w-4 text-slate-400" />
@@ -218,17 +220,17 @@ export default function AlumniDirectoryPage() {
                   </div>
                 )}
 
-              {selectedMember.privacy_settings?.show_location !== false && (
+              {shouldShowDirectoryField(selectedMember.privacy_settings, 'location') && (
                 <div className="flex items-center gap-2.5">
                   <MapPin className="h-4 w-4 text-slate-400" />
                   <span>
-                    Resides in {selectedMember.current_location}, {selectedMember.current_state} •
-                    Origin: {selectedMember.lga}, {selectedMember.state_of_origin}
+                    Resides in {selectedMember.current_location || '—'}, {selectedMember.current_state || '—'} •
+                    Origin: {selectedMember.lga || '—'}, {selectedMember.state_of_origin || '—'}
                   </span>
                 </div>
               )}
 
-              {selectedMember.privacy_settings?.show_phone !== false &&
+              {shouldShowDirectoryField(selectedMember.privacy_settings, 'phone') &&
                 selectedMember.phone_number && (
                   <div className="flex items-center gap-2.5">
                     <Phone className="h-4 w-4 text-slate-400" />
@@ -236,7 +238,7 @@ export default function AlumniDirectoryPage() {
                   </div>
                 )}
 
-              {selectedMember.privacy_settings?.show_whatsapp !== false &&
+              {shouldShowDirectoryField(selectedMember.privacy_settings, 'whatsapp') &&
                 selectedMember.whatsapp_number && (
                   <div className="flex items-center gap-2.5">
                     <User className="h-4 w-4 text-emerald-600" />
@@ -244,7 +246,7 @@ export default function AlumniDirectoryPage() {
                   </div>
                 )}
 
-              {selectedMember.privacy_settings?.show_email === true && selectedMember.email && (
+              {shouldShowDirectoryField(selectedMember.privacy_settings, 'email') && selectedMember.email && (
                 <div className="flex items-center gap-2.5">
                   <Mail className="h-4 w-4 text-slate-400" />
                   <span>{selectedMember.email}</span>

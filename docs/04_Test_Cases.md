@@ -60,6 +60,8 @@
 | TC-CHAT-03 | 1-to-1 Direct Messages & Participant Isolation | Live Supabase UAT | Start DM from Alumni Directory or Chat; verify non-participant cannot access `GET`/`POST /api/chat/dm` or `/api/chat/message` | Both participants send/receive DMs in real time; non-participants receive `403 Forbidden`. |
 | TC-CHAT-04 | Super Admin Channel Edit & Delete | Live Supabase UAT | Super Admin edits channel name/description and deletes custom channel | Changes persist and propagate; non-Super Admins receive `403 Forbidden`. |
 | TC-CHAT-05 | Batched Web Push Notifications | Live Supabase UAT | Post announcement or chat/DM message with Android PWA push enabled | Subscribed devices receive push notification; clicking routes to same-origin target URL; non-members blocked from triggering push (`403`). |
+| TC-SET-01 | Alumni Directory Privacy Auto-Save & Enforcement | Node Unit + Live UAT | Open `/dashboard/settings`, toggle `show_phone`, `show_whatsapp`, `show_email`, `show_location`, `show_occupation`; inspect `/dashboard/directory` | Each toggle auto-saves immediately to `profiles.privacy_settings` with toast feedback (rolls back on error) and immediately hides/shows fields (and location filters) in Alumni Directory. |
+| TC-SET-02 | Notification Preferences Auto-Save & Delivery Filter | Node Unit + Live UAT | Open `/dashboard/settings`, toggle `email_announcements`, `in_app_chat`, `email_payments`, `contribution_reminders` | Each toggle auto-saves to `profiles.notification_preferences`; disabled categories are filtered out by `/api/push/notify` and live `DashboardShell` toasts/alerts (security alerts always deliver). |
 
 ---
 
