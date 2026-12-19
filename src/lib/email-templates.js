@@ -1,9 +1,16 @@
 function wrapEmailLayout({ heading, bodyHtml }) {
-  return `
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${heading}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F8FAFC;">
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;color:#0F172A;">
     <tr>
       <td align="center">
-        <table role="presentation" width="560" border="0" cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;">
+        <table role="presentation" width="560" border="0" cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;">
           <tr>
             <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;padding:24px 28px;">
               <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#E5B249;">
@@ -18,14 +25,17 @@ function wrapEmailLayout({ heading, bodyHtml }) {
             </td>
           </tr>
           <tr>
-            <td align="center" bgcolor="#F1F5F9" style="background-color:#F1F5F9;padding:16px 28px;font-size:11px;color:#64748B;">
-              One School. One Set. A Lifetime of Brotherhood. &bull; &copy; 2026 PSSMx Expols
+            <td align="center" bgcolor="#F1F5F9" style="background-color:#F1F5F9;padding:16px 28px;font-size:11px;line-height:17px;color:#64748B;">
+              <p style="margin:0 0 4px;">Sent by the PSSMx Expols (Police Secondary School, Minna &mdash; 2014 Set) Alumni Secretariat.</p>
+              <p style="margin:0;">One School. One Set. A Lifetime of Brotherhood. &bull; <a href="https://expols.com.ng" style="color:#1E4278;text-decoration:none;">expols.com.ng</a></p>
             </td>
           </tr>
         </table>
       </td>
     </tr>
-  </table>`;
+  </table>
+</body>
+</html>`;
 }
 
 export function welcomeMemberEmail({ firstName }) {
@@ -88,6 +98,12 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
   const expiryText = expiresAt
     ? new Date(expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
     : 'in 7 days';
+  const safeMessage = personalMessage
+    ? String(personalMessage)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+    : '';
   const bodyHtml = `
     <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
     <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#475569;">
@@ -95,10 +111,8 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
       <strong>PSSMx Expols (Police Secondary School Minna &mdash; 2014 Set)</strong> alumni platform.
     </p>
     ${
-      personalMessage
-        ? `<div style="margin:14px 0;padding:12px 14px;background:#F8FAFC;border-left:3px solid #D49B28;font-size:13px;color:#334155;">
-             &ldquo;${personalMessage}&rdquo;
-           </div>`
+      safeMessage
+        ? `<div style="margin:14px 0;padding:14px 16px;background:#F8FAFC;border-left:3px solid #D49B28;font-size:13px;line-height:21px;color:#334155;white-space:pre-line;">${safeMessage}</div>`
         : ''
     }
     <p style="margin:0 0 18px 0;font-size:14px;line-height:22px;color:#475569;">
@@ -124,6 +138,30 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
     heading: 'You Are Invited to PSSMx Expols',
     bodyHtml,
   });
+}
+
+export function invitationEmailText({ firstName, inviteUrl, personalMessage, expiresAt }) {
+  const greeting = firstName ? `Dear ${firstName},` : 'Dear Classmate,';
+  const expiryText = expiresAt
+    ? new Date(expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
+    : 'in 7 days';
+  const lines = [
+    greeting,
+    '',
+    'You have been invited by the association leadership to join the official PSSMx Expols (Police Secondary School, Minna - 2014 Set) alumni platform.',
+    '',
+  ];
+  if (personalMessage) {
+    lines.push(personalMessage, '');
+  }
+  lines.push(
+    `Complete your registration using this one-time link (expires ${expiryText}):`,
+    inviteUrl,
+    '',
+    'PSSMx Expols Secretariat (Police Secondary School, Minna - 2014 Set)',
+    'https://expols.com.ng'
+  );
+  return lines.join('\n');
 }
 
 export function accountSetupEmail({ firstName, setupUrl }) {

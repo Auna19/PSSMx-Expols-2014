@@ -7,6 +7,16 @@ const SECURITY_ALERT_EMAIL =
 const emailThrottle = new Map();
 const EMAIL_THROTTLE_MS = 5 * 60 * 1000;
 
+function isLoopbackIp(ip) {
+  const clean = String(ip || '').trim().toLowerCase();
+  return (
+    clean === '127.0.0.1' ||
+    clean === '::1' ||
+    clean === '::ffff:127.0.0.1' ||
+    clean === 'localhost'
+  );
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -29,6 +39,12 @@ export async function reportSecurityEvent({
   details = {},
 }) {
   try {
+    // Ignore local Playwright / localhost loopback test probes so automated test runs
+    // do not spam production Super Admin notifications or security alert emails.
+    if (isLoopbackIp(ip) && /probe|rate_limit/i.test(String(event || ''))) {
+      return;
+    }
+
     const admin = createAdminClient();
     const timestamp = new Date().toISOString();
 

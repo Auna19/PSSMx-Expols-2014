@@ -62,8 +62,10 @@ export function ToastProvider({ children }) {
             >
               <Icon className="mt-0.5 h-5 w-5 shrink-0" />
               <div className="min-w-0 flex-1 text-xs">
-                {t.title && <p className="font-bold">{t.title}</p>}
-                <p className="mt-0.5 leading-relaxed opacity-90">{t.message}</p>
+                {t.title && <p className="break-words [overflow-wrap:anywhere] font-bold">{t.title}</p>}
+                <p className="mt-0.5 break-words [overflow-wrap:anywhere] leading-relaxed opacity-90">
+                  {t.message}
+                </p>
               </div>
               <button
                 type="button"

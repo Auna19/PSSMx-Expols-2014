@@ -388,7 +388,14 @@ export default function DashboardShell({ children }) {
           </div>
         </header>
 
-        <main id="main-content" className="flex-1 p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
+        <main
+          id="main-content"
+          className={
+            pathname === '/dashboard/chat'
+              ? 'flex-1 p-2 pb-20 sm:p-3 lg:p-3 lg:pb-3'
+              : 'flex-1 p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8'
+          }
+        >
           {pathname !== '/dashboard' && pathname !== '/dashboard/chat' && (
             <div className="mb-4">
               <BackButton

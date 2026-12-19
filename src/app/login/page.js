@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
@@ -10,11 +10,24 @@ import { useToast } from '@/components/ui/ToastProvider';
 export default function LoginPage() {
   const router = useRouter();
   const toast = useToast();
+  const formRef = useRef(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const clearFields = () => {
+      setEmail('');
+      setPassword('');
+      setShowPassword(false);
+      formRef.current?.reset();
+    };
+    clearFields();
+    window.addEventListener('pageshow', clearFields);
+    return () => window.removeEventListener('pageshow', clearFields);
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -66,6 +79,9 @@ export default function LoginPage() {
         return;
       }
 
+      setEmail('');
+      setPassword('');
+      formRef.current?.reset();
       toast.success('Welcome back! Redirecting to your dashboard...');
       router.push('/dashboard');
       router.refresh();
@@ -107,7 +123,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form ref={formRef} onSubmit={handleLogin} autoComplete="off" className="space-y-5">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Email Address
@@ -116,6 +132,8 @@ export default function LoginPage() {
                 <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="email"
+                  name="pssmx_login_email"
+                  autoComplete="off"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -139,6 +157,8 @@ export default function LoginPage() {
                 <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  name="pssmx_login_password"
+                  autoComplete="new-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -155,14 +175,16 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-navy-800 disabled:opacity-60"
-            >
-              <span>{loading ? 'Signing in...' : 'Sign In'}</span>
-              {!loading && <ArrowRight className="h-4 w-4" />}
-            </button>
+            <div className="flex justify-center pt-1">
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-8 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-navy-800 disabled:opacity-60 sm:w-3/4"
+              >
+                <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+                {!loading && <ArrowRight className="h-4 w-4" />}
+              </button>
+            </div>
           </form>
 
           <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-600">

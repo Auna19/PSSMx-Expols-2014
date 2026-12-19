@@ -731,9 +731,9 @@ export default function CommunityChatPage() {
     : activeGroup?.description || '';
 
   return (
-    <div className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[calc(100dvh-7.5rem)] lg:flex-row">
+    <div className="flex h-[calc(100dvh-6.75rem)] min-h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:h-[calc(100dvh-4.75rem)] md:flex-row">
       {/* Left Sidebar: Community Channels + Direct Messages */}
-      <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 lg:w-76 lg:border-b-0 lg:border-r">
+      <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 md:w-60 md:border-b-0 md:border-r lg:w-64">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-navy-900">
             Community Channels
@@ -750,7 +750,7 @@ export default function CommunityChatPage() {
           )}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-y-auto">
+        <div className="flex gap-2 overflow-x-auto p-3 md:flex-1 md:flex-col md:overflow-y-auto">
           {groups.map((g) => {
             const active = activeGroup?.id === g.id;
             return (
@@ -817,7 +817,7 @@ export default function CommunityChatPage() {
           })}
 
           {/* Direct Messages Section */}
-          <div className="hidden pt-3 lg:block">
+          <div className="hidden pt-3 md:block">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Direct Messages
@@ -865,7 +865,7 @@ export default function CommunityChatPage() {
         </div>
 
         {/* Mobile DM Quick Button */}
-        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 lg:hidden">
+        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 md:hidden">
           <button
             type="button"
             onClick={openDmPicker}
@@ -879,7 +879,7 @@ export default function CommunityChatPage() {
           </span>
         </div>
 
-        <div className="hidden border-t border-slate-200 p-3 lg:block">
+        <div className="hidden border-t border-slate-200 p-3 md:block">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
             <Users className="h-3.5 w-3.5" />
             <span>{onlineUsers.length} Online Now</span>
@@ -964,7 +964,7 @@ export default function CommunityChatPage() {
               return (
                 <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`group relative max-w-[85%] rounded-2xl px-4 py-2.5 shadow-xs sm:max-w-[70%] ${
+                    className={`group relative max-w-[88%] rounded-2xl px-4 py-2.5 shadow-xs sm:max-w-[78%] ${
                       isMe
                         ? 'bg-navy-900 text-white rounded-br-xs'
                         : 'border border-slate-200 bg-white text-slate-800 rounded-bl-xs'
@@ -1320,7 +1320,7 @@ export default function CommunityChatPage() {
       {/* Direct Message Alumni Picker Modal */}
       {dmPickerOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-base font-bold text-navy-900">Start Private Message</h3>
               <button type="button" onClick={() => setDmPickerOpen(false)} aria-label="Close private message picker">

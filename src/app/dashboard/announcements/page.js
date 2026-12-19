@@ -199,12 +199,14 @@ export default function AnnouncementsPage() {
                 />
                 <span>Pin this announcement to the top</span>
               </label>
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-navy-900 py-2.5 text-xs font-bold text-white"
-              >
-                Publish Announcement
-              </button>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-navy-900 px-6 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+                >
+                  Publish Announcement
+                </button>
+              </div>
             </form>
           </div>
         </div>

@@ -67,13 +67,14 @@ export default function ForgotPasswordPage() {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="email"
+                  autoComplete="off"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -82,13 +83,15 @@ export default function ForgotPasswordPage() {
                 />
               </div>
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-navy-900 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
-            >
-              {loading ? 'Sending...' : 'Send Recovery Link'}
-            </button>
+            <div className="flex justify-center pt-1">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl bg-navy-900 px-7 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 sm:w-3/4"
+              >
+                {loading ? 'Sending...' : 'Send Recovery Link'}
+              </button>
+            </div>
           </form>
         )}
 

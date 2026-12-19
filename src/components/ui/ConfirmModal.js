@@ -47,7 +47,7 @@ export default function ConfirmModal({
         aria-labelledby={titleId}
         aria-describedby={descId}
         onClick={(e) => e.stopPropagation()}
-        className="motion-scale-in w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="motion-scale-in w-full max-w-sm overflow-hidden rounded-2xl bg-white p-6 shadow-2xl"
       >
         <div className="flex items-start gap-3">
           <div
@@ -57,11 +57,17 @@ export default function ConfirmModal({
           >
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div>
-            <h3 id={titleId} className="text-base font-bold text-navy-900">
+          <div className="min-w-0 flex-1">
+            <h3
+              id={titleId}
+              className="break-words [overflow-wrap:anywhere] text-base font-bold text-navy-900"
+            >
               {title}
             </h3>
-            <p id={descId} className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p
+              id={descId}
+              className="mt-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-600"
+            >
               {message}
             </p>
           </div>

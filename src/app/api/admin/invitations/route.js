@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
-import { invitationEmail } from '@/lib/email-templates';
+import { invitationEmail, invitationEmailText } from '@/lib/email-templates';
 import { sendTransactionalEmail } from '@/lib/mailer';
 
 function buildBaseUrl(request) {
@@ -21,13 +21,19 @@ async function deliverInvitationEmail({
   isReminder = false,
 }) {
   const subject = isReminder
-    ? 'Reminder: Invitation to Join PSSMx Expols (2014 Set)'
-    : 'You’re Invited to Join PSSMx Expols – 2014 Alumni Community';
+    ? 'PSSMx Expols: Reminder to complete your registration'
+    : 'PSSMx Expols: Your member registration link';
 
   const emailResult = await sendTransactionalEmail({
     to: email,
     subject,
     html: invitationEmail({
+      firstName,
+      inviteUrl,
+      personalMessage,
+      expiresAt,
+    }),
+    text: invitationEmailText({
       firstName,
       inviteUrl,
       personalMessage,
@@ -39,52 +45,55 @@ async function deliverInvitationEmail({
     return { sent: true, via: 'resend' };
   }
 
-  // Fallback to Supabase Auth Custom SMTP via inviteUserByEmail
-  const inviteOpts = {
-    redirectTo: inviteUrl,
-    data: {
-      first_name: firstName || '',
-      last_name: lastName || '',
-      personal_message: personalMessage || '',
-      invited_to_pssmx: true,
-    },
-  };
+  // Only attempt Supabase Auth SMTP fallback when Custom SMTP is explicitly enabled,
+  // because Supabase's default built-in mailer silently drops external alumni emails
+  // and stalls on repeated invite retries.
+  if (process.env.SUPABASE_CUSTOM_SMTP === 'true') {
+    const inviteOpts = {
+      redirectTo: inviteUrl,
+      data: {
+        first_name: firstName || '',
+        last_name: lastName || '',
+        personal_message: personalMessage || '',
+        invited_to_pssmx: true,
+      },
+    };
 
-  let { error: sbErr } = await admin.auth.admin.inviteUserByEmail(email, inviteOpts);
+    try {
+      const result = await Promise.race([
+        admin.auth.admin.inviteUserByEmail(email, inviteOpts),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Supabase SMTP timed out after 5 seconds')), 5000)
+        ),
+      ]);
 
-  // If an unprofiled auth shell already exists (e.g. from a prior invite), refresh it
-  if (sbErr && /already/i.test(sbErr.message || '')) {
-    const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const existingAuth = (listData?.users || []).find(
-      (u) => (u.email || '').toLowerCase() === email.toLowerCase()
-    );
-    if (existingAuth) {
-      const { data: hasProfile } = await admin
-        .from('profiles')
-        .select('id')
-        .eq('user_id', existingAuth.id)
-        .eq('is_deleted', false)
-        .maybeSingle();
-
-      if (!hasProfile) {
-        await admin.auth.admin.deleteUser(existingAuth.id);
-        const retry = await admin.auth.admin.inviteUserByEmail(email, inviteOpts);
-        sbErr = retry.error;
+      if (!result?.error) {
+        return { sent: true, via: 'supabase_smtp' };
       }
+      return {
+        sent: false,
+        via: 'manual_link',
+        reason: result.error.message || emailResult.reason || 'Email delivery failed',
+      };
+    } catch (err) {
+      return {
+        sent: false,
+        via: 'manual_link',
+        reason: err.message || emailResult.reason || 'Email delivery timed out',
+      };
     }
-  }
-
-  if (!sbErr) {
-    return { sent: true, via: 'supabase_smtp' };
   }
 
   return {
     sent: false,
-    reason: sbErr.message || emailResult.reason || 'Email delivery failed',
+    via: 'manual_link',
+    reason:
+      emailResult.reason ||
+      'Automated email is not configured (set RESEND_API_KEY and EMAIL_FROM). Share the generated invite link directly.',
   };
 }
 
-export async function GET() {
+export async function GET(request) {
   const actor = await getAuthenticatedActor();
   if (!actor) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -96,23 +105,42 @@ export async function GET() {
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();
 
-  // Auto-expire past-due pending invitations
-  await admin
-    .from('member_invitations')
-    .update({ status: 'expired' })
-    .eq('status', 'pending')
-    .lt('expires_at', nowIso);
-
   const { data, error } = await admin
     .from('member_invitations')
-    .select('id, email, first_name, last_name, personal_message, status, expires_at, accepted_at, revoked_at, created_at, invited_by')
+    .select('id, email, first_name, last_name, personal_message, token, status, expires_at, accepted_at, revoked_at, created_at, invited_by')
     .order('created_at', { ascending: false });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  return NextResponse.json({ invitations: data || [] });
+  const expiredIds = [];
+  const baseUrl = buildBaseUrl(request);
+  const invitations = (data || []).map(({ token, ...rest }) => {
+    let status = rest.status;
+    if (status === 'pending' && rest.expires_at && rest.expires_at < nowIso) {
+      status = 'expired';
+      expiredIds.push(rest.id);
+    }
+    return {
+      ...rest,
+      status,
+      invite_url: token ? `${baseUrl}/register?invite=${token}` : null,
+    };
+  });
+
+  // Only perform an expire UPDATE if there are actually past-due pending rows
+  if (expiredIds.length > 0) {
+    await admin
+      .from('member_invitations')
+      .update({ status: 'expired' })
+      .in('id', expiredIds);
+  }
+
+  return NextResponse.json({
+    invitations,
+    email_configured: Boolean(process.env.RESEND_API_KEY || process.env.SUPABASE_CUSTOM_SMTP === 'true'),
+  });
 }
 
 export async function POST(request) {
@@ -215,6 +243,7 @@ export async function POST(request) {
       invitation,
       invite_url: inviteUrl,
       email_sent: emailResult.sent,
+      email_via: emailResult.via || null,
       email_note: emailResult.reason || null,
     });
   } catch (err) {
@@ -327,9 +356,76 @@ export async function PATCH(request) {
       invitation: updated,
       invite_url: inviteUrl,
       email_sent: emailResult.sent,
+      email_via: emailResult.via || null,
       email_note: emailResult.reason || null,
     });
   } catch (err) {
     return NextResponse.json({ error: err.message || 'Failed to update invitation.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const actor = await getAuthenticatedActor();
+    if (!actor) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!canPerform(actor, 'invite_members')) {
+      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const rawIds = Array.isArray(body.ids) ? body.ids : body.id ? [body.id] : [];
+    const cleanIds = [...new Set(rawIds.map((v) => String(v || '').trim()).filter(Boolean))];
+
+    if (cleanIds.length === 0) {
+      return NextResponse.json({ error: 'Select at least one invitation to delete.' }, { status: 400 });
+    }
+
+    const admin = createAdminClient();
+    const { data: toDelete, error: fetchErr } = await admin
+      .from('member_invitations')
+      .select('id, email')
+      .in('id', cleanIds);
+
+    if (fetchErr) {
+      return NextResponse.json({ error: fetchErr.message }, { status: 400 });
+    }
+
+    const foundIds = (toDelete || []).map((row) => row.id);
+    if (foundIds.length === 0) {
+      return NextResponse.json({ error: 'No matching invitations found.' }, { status: 404 });
+    }
+
+    const { error: delErr } = await admin
+      .from('member_invitations')
+      .delete()
+      .in('id', foundIds);
+
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: actor.profile.id,
+      action: 'delete_member_invitations',
+      entity_type: 'member_invitation',
+      entity_id: foundIds[0],
+      details: {
+        deleted_count: foundIds.length,
+        emails: (toDelete || []).map((r) => r.email),
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      deleted_ids: foundIds,
+      deleted_count: foundIds.length,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err.message || 'Failed to delete invitation(s).' },
+      { status: 500 }
+    );
   }
 }

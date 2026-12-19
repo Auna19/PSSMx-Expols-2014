@@ -63,7 +63,7 @@ export default function ResetPasswordPage() {
             <span>Password updated! Redirecting to login...</span>
           </div>
         ) : (
-          <form onSubmit={handleUpdate} className="mt-6 space-y-4">
+          <form onSubmit={handleUpdate} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">New Password</label>
               <PasswordInput
@@ -82,13 +82,15 @@ export default function ResetPasswordPage() {
                 placeholder="Re-enter new password"
               />
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-navy-900 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
-            >
-              {loading ? 'Updating...' : 'Update Password'}
-            </button>
+            <div className="flex justify-center pt-1">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl bg-navy-900 px-7 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 sm:w-3/4"
+              >
+                {loading ? 'Updating...' : 'Update Password'}
+              </button>
+            </div>
           </form>
         )}
       </div>

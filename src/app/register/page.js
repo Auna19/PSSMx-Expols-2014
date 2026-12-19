@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, MailCheck, Upload, UserPlus } from 'lucide-react';
@@ -11,28 +11,31 @@ import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import PasswordInput from '@/components/ui/PasswordInput';
 import { useToast } from '@/components/ui/ToastProvider';
 
+const INITIAL_FORM = {
+  first_name: '',
+  middle_name: '',
+  last_name: '',
+  email: '',
+  phone_number: '',
+  whatsapp_number: '',
+  gender: 'Male',
+  date_of_birth: '',
+  graduation_set: '2014',
+  state_of_origin: '',
+  lga: '',
+  current_state: '',
+  current_location: '',
+  occupation: '',
+  company: '',
+  password: '',
+  confirm_password: '',
+};
+
 export default function RegisterPage() {
   const router = useRouter();
   const toast = useToast();
-  const [form, setForm] = useState({
-    first_name: '',
-    middle_name: '',
-    last_name: '',
-    email: '',
-    phone_number: '',
-    whatsapp_number: '',
-    gender: 'Male',
-    date_of_birth: '',
-    graduation_set: '2014',
-    state_of_origin: '',
-    lga: '',
-    current_state: '',
-    current_location: '',
-    occupation: '',
-    company: '',
-    password: '',
-    confirm_password: '',
-  });
+  const formRef = useRef(null);
+  const [form, setForm] = useState(INITIAL_FORM);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,7 +49,21 @@ export default function RegisterPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const token = params.get('invite');
-    if (!token) return;
+
+    const resetBlankForm = () => {
+      if (!token) {
+        setForm({ ...INITIAL_FORM });
+        setAvatarFile(null);
+        setAvatarPreview('');
+        formRef.current?.reset();
+      }
+    };
+    resetBlankForm();
+    window.addEventListener('pageshow', resetBlankForm);
+
+    if (!token) {
+      return () => window.removeEventListener('pageshow', resetBlankForm);
+    }
     setInviteToken(token);
     fetch(`/api/auth/validate-invitation?token=${encodeURIComponent(token)}`)
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
@@ -68,6 +85,8 @@ export default function RegisterPage() {
       .catch(() => {
         setError('Unable to verify invitation link.');
       });
+
+    return () => window.removeEventListener('pageshow', resetBlankForm);
   }, []);
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
@@ -148,6 +167,10 @@ export default function RegisterPage() {
         const msg = avatarFile
           ? 'Sign up submitted! An administrator will review and approve your membership shortly. You can upload your profile photo from My Profile once approved.'
           : 'Sign up submitted! An administrator will review and approve your membership shortly.';
+        setForm({ ...INITIAL_FORM });
+        setAvatarFile(null);
+        setAvatarPreview('');
+        formRef.current?.reset();
         setSuccessMsg(msg);
         toast.success(msg);
       } else {
@@ -173,6 +196,10 @@ export default function RegisterPage() {
           }
         }
 
+        setForm({ ...INITIAL_FORM });
+        setAvatarFile(null);
+        setAvatarPreview('');
+        formRef.current?.reset();
         setSuccessMsg('Welcome to PSSMx Expols! Redirecting to your dashboard...');
         toast.success('Account created! Welcome to PSSMx Expols.');
         setTimeout(() => router.push('/dashboard'), 1200);
@@ -231,7 +258,7 @@ export default function RegisterPage() {
               <p className="mt-1 text-sm">{successMsg}</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-8">
+            <form ref={formRef} onSubmit={handleSubmit} autoComplete="off" className="space-y-8">
               {/* Profile Photo */}
               <div className="flex flex-col items-center gap-4 border-b border-slate-100 pb-6 sm:flex-row">
                 <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-slate-200 bg-slate-100 flex items-center justify-center">
@@ -252,7 +279,7 @@ export default function RegisterPage() {
                       className="hidden"
                     />
                   </label>
-                  <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted formats: JPG or PNG portrait photo." />
+                  <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted formats: JPG or PNG." />
                 </div>
               </div>
 
@@ -268,6 +295,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="text"
+                      name="pssmx_reg_first"
+                      autoComplete="off"
                       required
                       value={form.first_name}
                       onChange={(e) => updateField('first_name', e.target.value)}
@@ -281,6 +310,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="text"
+                      name="pssmx_reg_middle"
+                      autoComplete="off"
                       value={form.middle_name}
                       onChange={(e) => updateField('middle_name', e.target.value)}
                       placeholder="e.g. Tyabo"
@@ -293,6 +324,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="text"
+                      name="pssmx_reg_last"
+                      autoComplete="off"
                       required
                       value={form.last_name}
                       onChange={(e) => updateField('last_name', e.target.value)}
@@ -309,6 +342,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="email"
+                      name="pssmx_reg_email"
+                      autoComplete="off"
                       required
                       readOnly={inviteValid}
                       value={form.email}
@@ -331,6 +366,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="tel"
+                      name="pssmx_reg_phone"
+                      autoComplete="off"
                       required
                       value={form.phone_number}
                       onChange={(e) => updateField('phone_number', e.target.value)}
@@ -344,6 +381,8 @@ export default function RegisterPage() {
                     </label>
                     <input
                       type="tel"
+                      name="pssmx_reg_whatsapp"
+                      autoComplete="off"
                       value={form.whatsapp_number}
                       onChange={(e) => updateField('whatsapp_number', e.target.value)}
                       placeholder="080..."
@@ -515,13 +554,15 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="motion-btn w-full rounded-xl bg-navy-900 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-navy-800 disabled:opacity-60"
-              >
-                {loading ? 'Creating Account...' : 'Sign Up'}
-              </button>
+              <div className="flex justify-center pt-2">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="motion-btn inline-flex w-full items-center justify-center rounded-xl bg-navy-900 px-10 py-3 text-sm font-bold text-white shadow-sm hover:bg-navy-800 disabled:opacity-60 sm:w-80"
+                >
+                  {loading ? 'Creating Account...' : 'Sign Up'}
+                </button>
+              </div>
             </form>
           )}
 

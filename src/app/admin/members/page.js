@@ -36,6 +36,14 @@ const PERMISSION_OPTIONS = [
   { key: 'verify_payments', label: 'Verify Payment Submissions' },
 ];
 
+const DEFAULT_INVITE_MESSAGE = `Welcome to the Police Secondary School Minna (PSSM) 2014 Alumni Platform!
+We are excited to have you join our growing alumni community. This platform was created to help us reconnect, stay informed, strengthen our relationships, share memories, and work together towards the growth and development of our alumni association.
+Through the platform, you can connect with fellow classmates, access important updates, participate in alumni activities, and stay involved in our collective progress.
+We are glad to have you on board. Let's reconnect, stay united, and build something meaningful together!
+Once again, welcome home!
+
+PSSM 2014 Alumni Association.`;
+
 export default function AdminMembersPage() {
   const { profile, role, permissions } = useProfile();
   const toast = useToast();
@@ -45,6 +53,7 @@ export default function AdminMembersPage() {
   const [rolesMap, setRolesMap] = useState({});
   const [permsMap, setPermsMap] = useState({});
   const [invitations, setInvitations] = useState([]);
+  const [invitationsLoaded, setInvitationsLoaded] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -57,7 +66,7 @@ export default function AdminMembersPage() {
     email: '',
     first_name: '',
     last_name: '',
-    personal_message: '',
+    personal_message: DEFAULT_INVITE_MESSAGE,
   });
   const [inviteBusy, setInviteBusy] = useState(false);
   const [generatedLinkModal, setGeneratedLinkModal] = useState(null);
@@ -86,10 +95,18 @@ export default function AdminMembersPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState([]);
+  const [bulkDeleteMembersOpen, setBulkDeleteMembersOpen] = useState(false);
+  const [bulkDeleteReason, setBulkDeleteReason] = useState('');
+  const [bulkDeleteConfirmText, setBulkDeleteConfirmText] = useState('');
+  const [selectedInviteIds, setSelectedInviteIds] = useState([]);
+  const [deleteInviteTargets, setDeleteInviteTargets] = useState(null);
   const [revokeTarget, setRevokeTarget] = useState(null);
   const [permTarget, setPermTarget] = useState(null);
   const [permDraft, setPermDraft] = useState({});
   const [actionBusy, setActionBusy] = useState(false);
+  const [resendingId, setResendingId] = useState(null);
+  const [emailConfigured, setEmailConfigured] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const canInvite = canUserPerform(role, permissions, 'invite_members');
@@ -122,10 +139,17 @@ export default function AdminMembersPage() {
 
   const loadInvitations = useCallback(async () => {
     if (!canInvite) return;
-    const res = await fetch('/api/admin/invitations');
-    if (res.ok) {
-      const json = await res.json();
-      setInvitations(json.invitations || []);
+    try {
+      const res = await fetch('/api/admin/invitations', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        setInvitations(json.invitations || []);
+        if (typeof json.email_configured === 'boolean') {
+          setEmailConfigured(json.email_configured);
+        }
+      }
+    } finally {
+      setInvitationsLoaded(true);
     }
   }, [canInvite]);
 
@@ -133,11 +157,12 @@ export default function AdminMembersPage() {
     load();
   }, [load]);
 
+  // Fetch invitations immediately on mount (in parallel with members) so metrics never lag behind
   useEffect(() => {
-    if (tab === 'invitations' && canInvite) {
+    if (canInvite) {
       loadInvitations();
     }
-  }, [tab, canInvite, loadInvitations]);
+  }, [canInvite, loadInvitations]);
 
   const activatePendingMember = async (memberId) => {
     const supabase = createClient();
@@ -188,15 +213,26 @@ export default function AdminMembersPage() {
             : 'Invitation created! Copy the link below to share.'
         );
         setInviteOpen(false);
-        setInviteForm({ email: '', first_name: '', last_name: '', personal_message: '' });
+        setInviteForm({ email: '', first_name: '', last_name: '', personal_message: DEFAULT_INVITE_MESSAGE });
         if (!json.email_sent && json.invite_url) {
           setGeneratedLinkModal({
-            title: 'Invitation Link Created',
-            subtitle: 'Transactional email is not configured on this server. Share this secure one-time registration link directly:',
+            title: 'Invitation Link Ready to Share',
+            subtitle:
+              json.email_note ||
+              'Automated email delivery is not configured on this server yet. Copy or send this one-time registration link directly:',
             url: json.invite_url,
+            email: json.invitation?.email || '',
           });
         }
-        await loadInvitations();
+        if (json.invitation) {
+          setInvitations((prev) => [
+            { ...json.invitation, invite_url: json.invite_url || null },
+            ...prev.filter((item) => item.id !== json.invitation.id),
+          ]);
+          setInvitationsLoaded(true);
+        } else {
+          loadInvitations();
+        }
       }
     } finally {
       setInviteBusy(false);
@@ -360,25 +396,124 @@ export default function AdminMembersPage() {
   };
 
   const handleInviteAction = async (id, action) => {
-    const res = await fetch('/api/admin/invitations', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, action }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json.error || 'Failed to update invitation.');
-    } else {
-      toast.success(action === 'revoke' ? 'Invitation revoked.' : 'Invitation refreshed.');
-      if (action === 'resend' && !json.email_sent && json.invite_url) {
-        setGeneratedLinkModal({
-          title: 'Refreshed Invitation Link',
-          subtitle: 'Share this updated registration link with the invited member:',
-          url: json.invite_url,
-        });
+    if (action === 'resend') setResendingId(id);
+    try {
+      const res = await fetch('/api/admin/invitations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to update invitation.');
+      } else {
+        if (action === 'revoke') {
+          toast.success('Invitation revoked.');
+        } else if (json.email_sent) {
+          toast.success(`Invitation email resent to ${json.invitation?.email || 'member'}.`);
+        } else {
+          toast.success('Invitation link refreshed! Share the link with the member.');
+        }
+        if (action === 'resend' && !json.email_sent && json.invite_url) {
+          setGeneratedLinkModal({
+            title: 'Refreshed Invitation Link',
+            subtitle:
+              json.email_note ||
+              'Share this updated registration link directly with the invited member:',
+            url: json.invite_url,
+            email: json.invitation?.email || '',
+          });
+        }
+        if (action === 'revoke') {
+          setInvitations((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, status: 'revoked', revoked_at: new Date().toISOString() } : item
+            )
+          );
+        } else if (json.invitation) {
+          setInvitations((prev) =>
+            prev.map((item) =>
+              item.id === id
+                ? { ...item, ...json.invitation, invite_url: json.invite_url || item.invite_url }
+                : item
+            )
+          );
+        } else {
+          loadInvitations();
+        }
+        setRevokeTarget(null);
       }
-      setRevokeTarget(null);
-      await loadInvitations();
+    } catch {
+      toast.error('Network error while updating invitation.');
+    } finally {
+      if (action === 'resend') setResendingId(null);
+    }
+  };
+
+  const handleDeleteInvitationsConfirm = async () => {
+    if (!deleteInviteTargets?.length) return;
+    setActionBusy(true);
+    try {
+      const ids = deleteInviteTargets.map((inv) => inv.id);
+      const res = await fetch('/api/admin/invitations', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Could not delete invitation(s).');
+      } else {
+        const removed = new Set(json.deleted_ids || ids);
+        setInvitations((prev) => prev.filter((item) => !removed.has(item.id)));
+        setSelectedInviteIds((prev) => prev.filter((id) => !removed.has(id)));
+        toast.success(
+          removed.size === 1
+            ? 'Invitation deleted.'
+            : `${removed.size} invitations deleted.`
+        );
+        setDeleteInviteTargets(null);
+      }
+    } catch {
+      toast.error('Network error while deleting invitation(s).');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleBulkDeleteMembersConfirm = async (e) => {
+    e.preventDefault();
+    if (!selectedMemberIds.length) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/admin/members/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'bulk_delete',
+          profile_ids: selectedMemberIds,
+          reason: bulkDeleteReason,
+          confirm_text: bulkDeleteConfirmText,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Could not delete selected member accounts.');
+      } else {
+        const removed = new Set(json.deleted_ids || selectedMemberIds);
+        setMembers((prev) => prev.filter((m) => !removed.has(m.id)));
+        setSelectedMemberIds([]);
+        setBulkDeleteMembersOpen(false);
+        setBulkDeleteReason('');
+        setBulkDeleteConfirmText('');
+        toast.success(
+          `${removed.size} member account${removed.size === 1 ? '' : 's'} deleted. Financial records preserved.`
+        );
+      }
+    } catch {
+      toast.error('Network error while deleting member accounts.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -392,24 +527,61 @@ export default function AdminMembersPage() {
     });
   }, [members, search, statusFilter]);
 
+  const selectableMembers = useMemo(
+    () => filtered.filter((m) => m.id !== profile?.id),
+    [filtered, profile?.id]
+  );
+  const allVisibleMembersSelected =
+    selectableMembers.length > 0 &&
+    selectableMembers.every((m) => selectedMemberIds.includes(m.id));
+  const toggleSelectAllMembers = () => {
+    if (allVisibleMembersSelected) {
+      const visibleSet = new Set(selectableMembers.map((m) => m.id));
+      setSelectedMemberIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      const merged = new Set([...selectedMemberIds, ...selectableMembers.map((m) => m.id)]);
+      setSelectedMemberIds([...merged]);
+    }
+  };
+  const toggleMemberSelect = (id) => {
+    setSelectedMemberIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const allInvitesSelected =
+    invitations.length > 0 && invitations.every((inv) => selectedInviteIds.includes(inv.id));
+  const toggleSelectAllInvites = () => {
+    if (allInvitesSelected) {
+      setSelectedInviteIds([]);
+    } else {
+      setSelectedInviteIds(invitations.map((inv) => inv.id));
+    }
+  };
+  const toggleInviteSelect = (id) => {
+    setSelectedInviteIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-navy-900">Member Management</h1>
           <p className="text-xs text-slate-500">
-            Invite alumni, create member accounts, manage suspensions, and inspect contribution records.
+            Invite alumni, create member accounts, manage suspensions and deletions, and inspect contribution records.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap items-center gap-2 shrink-0">
           {canInvite && (
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl border border-navy-900 bg-white px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-50"
+              className="motion-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-navy-900 bg-white px-3 py-2 text-xs font-bold text-navy-900 hover:bg-slate-50"
             >
-              <MailPlus className="h-4 w-4 text-gold-600" />
+              <MailPlus className="h-3.5 w-3.5 shrink-0 text-gold-600" />
               <span>Invite Member</span>
             </button>
           )}
@@ -417,9 +589,9 @@ export default function AdminMembersPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+              className="motion-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-navy-900 px-3 py-2 text-xs font-bold text-white hover:bg-navy-800"
             >
-              <UserPlus className="h-4 w-4 text-gold-400" />
+              <UserPlus className="h-3.5 w-3.5 shrink-0 text-gold-400" />
               <span>Create Member Account</span>
             </button>
           )}
@@ -449,7 +621,7 @@ export default function AdminMembersPage() {
                 : 'border-transparent text-slate-500 hover:text-navy-900'
             }`}
           >
-            Invitations ({invitations.length})
+            Invitations ({invitationsLoaded ? invitations.length : '…'})
           </button>
         )}
       </div>
@@ -486,9 +658,45 @@ export default function AdminMembersPage() {
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            {isSuperAdmin && selectedMemberIds.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs">
+                <span className="font-semibold text-rose-900">
+                  {selectedMemberIds.length} member{selectedMemberIds.length === 1 ? '' : 's'} selected
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMemberIds([])}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkDeleteMembersOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete Selected ({selectedMemberIds.length})</span>
+                  </button>
+                </div>
+              </div>
+            )}
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 uppercase text-slate-500">
+                  {isSuperAdmin && (
+                    <th className="w-9 py-3 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all members"
+                        checked={allVisibleMembersSelected}
+                        disabled={selectableMembers.length === 0}
+                        onChange={toggleSelectAllMembers}
+                        className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900"
+                      />
+                    </th>
+                  )}
                   <th className="py-3 pr-4">Member</th>
                   <th className="py-3 px-4">Email &amp; Phone</th>
                   <th className="py-3 px-4">Registered</th>
@@ -501,8 +709,21 @@ export default function AdminMembersPage() {
                 {filtered.map((m) => {
                   const memberRole = rolesMap[m.id] || 'member';
                   const isSelf = m.id === profile?.id;
+                  const isChecked = selectedMemberIds.includes(m.id);
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} className={isChecked ? 'bg-rose-50/40' : ''}>
+                      {isSuperAdmin && (
+                        <td className="w-9 py-3.5 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${m.first_name} ${m.last_name}`}
+                            disabled={isSelf}
+                            checked={isChecked}
+                            onChange={() => toggleMemberSelect(m.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900 disabled:cursor-not-allowed disabled:opacity-40"
+                          />
+                        </td>
+                      )}
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-2.5">
                           {m.avatar_url ? (
@@ -638,6 +859,41 @@ export default function AdminMembersPage() {
 
       {tab === 'invitations' && canInvite && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          {!emailConfigured && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              <strong className="font-bold">Direct Share Mode:</strong> Automated inbox email delivery requires{' '}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">RESEND_API_KEY</code> and{' '}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">EMAIL_FROM</code> in your server environment. Until configured, use <strong>Copy Link</strong> or <strong>Resend</strong> to share the secure one-time registration link via Email or WhatsApp.
+            </div>
+          )}
+          {selectedInviteIds.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs">
+              <span className="font-semibold text-rose-900">
+                {selectedInviteIds.length} invitation{selectedInviteIds.length === 1 ? '' : 's'} selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedInviteIds([])}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteInviteTargets(
+                      invitations.filter((inv) => selectedInviteIds.includes(inv.id))
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Selected ({selectedInviteIds.length})</span>
+                </button>
+              </div>
+            </div>
+          )}
           {invitations.length === 0 ? (
             <p className="py-8 text-center text-xs text-slate-400">
               No invitations sent yet. Click &ldquo;Invite Member&rdquo; to invite an alumnus.
@@ -646,6 +902,15 @@ export default function AdminMembersPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 uppercase text-slate-500">
+                  <th className="w-9 py-3 pr-2">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all invitations"
+                      checked={allInvitesSelected}
+                      onChange={toggleSelectAllInvites}
+                      className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900"
+                    />
+                  </th>
                   <th className="py-3 pr-4">Invitee</th>
                   <th className="py-3 px-4">Email</th>
                   <th className="py-3 px-4">Status</th>
@@ -655,8 +920,19 @@ export default function AdminMembersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {invitations.map((inv) => (
-                  <tr key={inv.id}>
+                {invitations.map((inv) => {
+                  const isChecked = selectedInviteIds.includes(inv.id);
+                  return (
+                  <tr key={inv.id} className={isChecked ? 'bg-rose-50/40' : ''}>
+                    <td className="w-9 py-3 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select invitation for ${inv.email}`}
+                        checked={isChecked}
+                        onChange={() => toggleInviteSelect(inv.id)}
+                        className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900"
+                      />
+                    </td>
                     <td className="py-3 pr-4 font-semibold text-navy-900">
                       {[inv.first_name, inv.last_name].filter(Boolean).join(' ') || '—'}
                     </td>
@@ -667,30 +943,56 @@ export default function AdminMembersPage() {
                     <td className="py-3 px-4 text-slate-500">{formatDate(inv.created_at)}</td>
                     <td className="py-3 px-4 text-slate-500">{formatDate(inv.expires_at)}</td>
                     <td className="py-3 pl-4 text-right">
-                      {inv.status !== 'accepted' && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleInviteAction(inv.id, 'resend')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-navy-900 hover:bg-slate-50"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            <span>Resend</span>
-                          </button>
-                          {inv.status === 'pending' && (
+                      <div className="inline-flex items-center gap-1.5">
+                        {inv.status !== 'accepted' && (
+                          <>
+                            {inv.status === 'pending' && inv.invite_url && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(inv.invite_url);
+                                  toast.success(`Invitation link copied for ${inv.email}.`);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-navy-900 hover:bg-slate-100"
+                              >
+                                <Copy className="h-3 w-3" />
+                                <span>Copy Link</span>
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => setRevokeTarget(inv)}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                              disabled={resendingId === inv.id}
+                              onClick={() => handleInviteAction(inv.id, 'resend')}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-navy-900 hover:bg-slate-50 disabled:opacity-60"
                             >
-                              Revoke
+                              <RefreshCw className={`h-3 w-3 ${resendingId === inv.id ? 'animate-spin' : ''}`} />
+                              <span>{resendingId === inv.id ? 'Sending...' : 'Resend'}</span>
                             </button>
-                          )}
-                        </div>
-                      )}
+                            {inv.status === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => setRevokeTarget(inv)}
+                                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteInviteTargets([inv])}
+                          title="Delete Invitation"
+                          aria-label={`Delete invitation for ${inv.email}`}
+                          className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -726,6 +1028,7 @@ export default function AdminMembersPage() {
                     type="text"
                     value={inviteForm.first_name}
                     onChange={(e) => setInviteForm({ ...inviteForm, first_name: e.target.value })}
+                    placeholder="e.g. Sarah"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-navy-900"
                   />
                 </div>
@@ -735,6 +1038,7 @@ export default function AdminMembersPage() {
                     type="text"
                     value={inviteForm.last_name}
                     onChange={(e) => setInviteForm({ ...inviteForm, last_name: e.target.value })}
+                    placeholder="e.g. Kamaye"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-navy-900"
                   />
                 </div>
@@ -744,11 +1048,11 @@ export default function AdminMembersPage() {
                   Personal Invitation Message (Optional)
                 </label>
                 <textarea
-                  rows={3}
+                  rows={7}
                   value={inviteForm.personal_message}
                   onChange={(e) => setInviteForm({ ...inviteForm, personal_message: e.target.value })}
                   placeholder="Welcome to the official 2014 Set alumni portal..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-navy-900"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs leading-relaxed outline-none focus:border-navy-900"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -791,6 +1095,7 @@ export default function AdminMembersPage() {
                     required
                     value={createForm.first_name}
                     onChange={(e) => setCreateForm({ ...createForm, first_name: e.target.value })}
+                    placeholder="e.g. Sarah"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -800,6 +1105,7 @@ export default function AdminMembersPage() {
                     type="text"
                     value={createForm.middle_name}
                     onChange={(e) => setCreateForm({ ...createForm, middle_name: e.target.value })}
+                    placeholder="e.g. Tyabo"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -810,6 +1116,7 @@ export default function AdminMembersPage() {
                     required
                     value={createForm.last_name}
                     onChange={(e) => setCreateForm({ ...createForm, last_name: e.target.value })}
+                    placeholder="e.g. Kamaye"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -823,6 +1130,7 @@ export default function AdminMembersPage() {
                     required
                     value={createForm.email}
                     onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                    placeholder="classmate@example.com"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -832,6 +1140,7 @@ export default function AdminMembersPage() {
                     type="tel"
                     value={createForm.phone_number}
                     onChange={(e) => setCreateForm({ ...createForm, phone_number: e.target.value })}
+                    placeholder="e.g. 08012345678"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -882,6 +1191,7 @@ export default function AdminMembersPage() {
                     type="text"
                     value={createForm.occupation}
                     onChange={(e) => setCreateForm({ ...createForm, occupation: e.target.value })}
+                    placeholder="e.g. Software Engineer"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                   />
                 </div>
@@ -965,7 +1275,7 @@ export default function AdminMembersPage() {
             <h3 className="text-base font-bold text-rose-700">
               Delete Member Account
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs text-slate-600">
               You are about to permanently delete <strong>{deleteTarget.first_name} {deleteTarget.last_name}</strong> ({deleteTarget.email}).
               Authentication access will be revoked and personal details anonymized, while historical financial and contribution records remain intact.
             </p>
@@ -1089,11 +1399,30 @@ export default function AdminMembersPage() {
                 <span>{copiedLink ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {generatedLinkModal.email && (
+                  <a
+                    href={`mailto:${encodeURIComponent(generatedLinkModal.email)}?subject=${encodeURIComponent('Invitation to Join PSSMx Expols (2014 Set)')}&body=${encodeURIComponent(`Hello,\n\nYou have been invited to join the PSSMx Expols (2014 Set) Alumni Portal.\n\nComplete your registration here:\n${generatedLinkModal.url}\n`)}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-navy-900 bg-white px-3 py-1.5 text-xs font-bold text-navy-900 hover:bg-slate-50"
+                  >
+                    <MailPlus className="h-3.5 w-3.5 text-gold-600" />
+                    <span>Open Email App</span>
+                  </a>
+                )}
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`You have been invited to join the PSSMx Expols (2014 Set) Alumni Portal! Complete your registration here: ${generatedLinkModal.url}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  <span>Share on WhatsApp</span>
+                </a>
+              </div>
               <button
                 type="button"
                 onClick={() => setGeneratedLinkModal(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+                className="rounded-xl border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-700"
               >
                 Done
               </button>
@@ -1167,6 +1496,88 @@ export default function AdminMembersPage() {
         onConfirm={() => revokeTarget && handleInviteAction(revokeTarget.id, 'revoke')}
         onCancel={() => setRevokeTarget(null)}
       />
+
+      <ConfirmModal
+        open={Boolean(deleteInviteTargets?.length)}
+        title={
+          deleteInviteTargets?.length === 1
+            ? 'Delete Member Invitation?'
+            : `Delete ${deleteInviteTargets?.length || 0} Invitations?`
+        }
+        message={
+          deleteInviteTargets?.length === 1
+            ? `Permanently delete the invitation for "${deleteInviteTargets[0].email}"? This cannot be undone.`
+            : `Permanently delete ${deleteInviteTargets?.length || 0} selected invitations? Any pending links among them will stop working.`
+        }
+        confirmLabel={
+          deleteInviteTargets?.length === 1
+            ? 'Delete Invitation'
+            : `Delete ${deleteInviteTargets?.length || 0} Invitations`
+        }
+        variant="danger"
+        onConfirm={handleDeleteInvitationsConfirm}
+        onCancel={() => setDeleteInviteTargets(null)}
+      />
+
+      {/* Bulk Delete Members Modal (Super Admin Only) */}
+      {bulkDeleteMembersOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+            <h3 className="text-base font-bold text-rose-700">
+              Delete {selectedMemberIds.length} Selected Member Account{selectedMemberIds.length === 1 ? '' : 's'}
+            </h3>
+            <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs text-slate-600">
+              You are about to permanently delete <strong>{selectedMemberIds.length}</strong> selected member account{selectedMemberIds.length === 1 ? '' : 's'}. Authentication access will be revoked and personal details anonymized, while historical financial and contribution records remain intact.
+            </p>
+            <form onSubmit={handleBulkDeleteMembersConfirm} className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Deletion Reason *</label>
+                <input
+                  type="text"
+                  required
+                  value={bulkDeleteReason}
+                  onChange={(e) => setBulkDeleteReason(e.target.value)}
+                  placeholder="e.g. Removing duplicate or test accounts"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-600"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Type <strong>DELETE</strong> to confirm *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bulkDeleteConfirmText}
+                  onChange={(e) => setBulkDeleteConfirmText(e.target.value)}
+                  placeholder="Type DELETE"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-rose-600"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkDeleteMembersOpen(false);
+                    setBulkDeleteReason('');
+                    setBulkDeleteConfirmText('');
+                  }}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionBusy}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {actionBusy ? 'Deleting...' : `Delete ${selectedMemberIds.length} Account${selectedMemberIds.length === 1 ? '' : 's'}`}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

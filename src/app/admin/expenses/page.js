@@ -131,22 +131,22 @@ export default function AdminExpensesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-navy-900">Financial Management &amp; Reports</h1>
           <p className="text-xs text-slate-500">
             Manage opening balance, record association income or expenses, and export audited statements.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap items-center gap-2 shrink-0">
           {(canSetOpening && (!hasOpening || role === 'super_admin')) && (
             <button
               type="button"
               onClick={() => setOpeningModalOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl border border-navy-900 bg-white px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-50"
+              className="motion-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-navy-900 bg-white px-3 py-2 text-xs font-bold text-navy-900 hover:bg-slate-50"
             >
-              <Landmark className="h-4 w-4 text-gold-600" />
+              <Landmark className="h-3.5 w-3.5 shrink-0 text-gold-600" />
               <span>{hasOpening ? 'Correct Opening Balance' : 'Set Opening Balance'}</span>
             </button>
           )}
@@ -154,9 +154,9 @@ export default function AdminExpensesPage() {
             <button
               type="button"
               onClick={() => setEntryModalOpen(true)}
-              className="motion-btn inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-navy-800"
+              className="motion-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-navy-900 px-3 py-2 text-xs font-bold text-white hover:bg-navy-800"
             >
-              <Plus className="h-4 w-4 text-gold-400" />
+              <Plus className="h-3.5 w-3.5 shrink-0 text-gold-400" />
               <span>Add Financial Entry</span>
             </button>
           )}

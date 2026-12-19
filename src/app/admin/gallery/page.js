@@ -5,6 +5,7 @@ import { Star, Trash2, Upload } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { validateUploadFile } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -150,10 +151,11 @@ export default function AdminGalleryPage() {
                 type="file"
                 multiple
                 accept="image/*"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const chosen = Array.from(e.target.files || []);
                   const valid = [];
-                  for (const f of chosen) {
+                  for (const raw of chosen) {
+                    const f = await compressImageIfNeeded(raw, 285);
                     const check = validateUploadFile(f, f.name);
                     if (!check.valid) {
                       setUploadError(check.error);
@@ -168,7 +170,7 @@ export default function AdminGalleryPage() {
                 className="hidden"
               />
             </label>
-            <UploadInfoHint text="Required size: 250 KB – 300 KB per photo (max 300 KB). Accepted: JPG or PNG." />
+            <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted: JPG or PNG." />
           </div>
           <button
             type="submit"
@@ -196,13 +198,15 @@ export default function AdminGalleryPage() {
             </div>
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-bold uppercase text-gold-600">
                     {p.category?.name || 'Memories'}
                   </span>
-                  <h3 className="text-sm font-bold text-navy-900">{p.title}</h3>
+                  <h3 className="break-words [overflow-wrap:anywhere] text-sm font-bold text-navy-900">
+                    {p.title}
+                  </h3>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex shrink-0 gap-1.5">
                   <button
                     type="button"
                     onClick={() => toggleFeatured(p)}
@@ -223,7 +227,11 @@ export default function AdminGalleryPage() {
                   </button>
                 </div>
               </div>
-              {p.caption && <p className="mt-1 text-xs text-slate-500">{p.caption}</p>}
+              {p.caption && (
+                <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs text-slate-500">
+                  {p.caption}
+                </p>
+              )}
             </div>
           </div>
         ))}

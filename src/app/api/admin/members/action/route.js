@@ -19,7 +19,131 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { profile_id, action, reason, confirm_text, permissions } = body;
+    const { profile_id, profile_ids, action, reason, confirm_text, permissions } = body;
+
+    if (action === 'bulk_delete') {
+      if (actor.role !== 'super_admin') {
+        return NextResponse.json(
+          { error: 'Only the Super Admin can delete member accounts.' },
+          { status: 403 }
+        );
+      }
+
+      const rawIds = Array.isArray(profile_ids) ? profile_ids : [];
+      const cleanIds = [
+        ...new Set(
+          rawIds
+            .map((id) => String(id || '').trim())
+            .filter((id) => id && id !== actor.profile.id)
+        ),
+      ];
+
+      if (cleanIds.length === 0) {
+        return NextResponse.json(
+          { error: 'Select at least one member account (other than your own) to delete.' },
+          { status: 400 }
+        );
+      }
+
+      const cleanReason = String(reason || '').trim();
+      const cleanConfirm = String(confirm_text || '').trim().toUpperCase();
+      if (!cleanReason) {
+        return NextResponse.json({ error: 'A deletion reason is required.' }, { status: 400 });
+      }
+      if (cleanConfirm !== 'DELETE') {
+        return NextResponse.json(
+          { error: 'Type DELETE to confirm permanent bulk deletion.' },
+          { status: 400 }
+        );
+      }
+
+      const admin = createAdminClient();
+      const { data: targets, error: fetchErr } = await admin
+        .from('profiles')
+        .select('id, user_id, email, is_deleted')
+        .in('id', cleanIds)
+        .eq('is_deleted', false);
+
+      if (fetchErr) {
+        return NextResponse.json({ error: fetchErr.message }, { status: 400 });
+      }
+
+      if (!targets || targets.length === 0) {
+        return NextResponse.json({ error: 'No active member profiles found to delete.' }, { status: 404 });
+      }
+
+      const nowIso = new Date().toISOString();
+      const deletedIds = [];
+
+      for (const target of targets) {
+        const { error: delErr } = await admin
+          .from('profiles')
+          .update({
+            is_deleted: true,
+            deleted_at: nowIso,
+            deleted_by: actor.profile.id,
+            account_status: 'deleted',
+            first_name: 'Deleted',
+            middle_name: null,
+            last_name: 'Member',
+            email: `deleted-${target.id}@redacted.local`,
+            phone_number: null,
+            whatsapp_number: null,
+            avatar_url: null,
+            bio: null,
+            occupation: null,
+            company: null,
+          })
+          .eq('id', target.id);
+
+        if (delErr) continue;
+
+        if (target.user_id) {
+          await admin.auth.admin.deleteUser(target.user_id).catch(() => {});
+        }
+        deletedIds.push(target.id);
+      }
+
+      if (deletedIds.length > 0) {
+        await Promise.all([
+          admin.from('account_status_history').insert(
+            deletedIds.map((pid) => ({
+              profile_id: pid,
+              action: 'deleted',
+              reason: cleanReason,
+              performed_by: actor.profile.id,
+            }))
+          ),
+          admin.from('audit_logs').insert({
+            actor_id: actor.profile.id,
+            action: 'bulk_delete_member_accounts',
+            entity_type: 'profile',
+            entity_id: deletedIds[0],
+            details: {
+              deleted_count: deletedIds.length,
+              profile_ids: deletedIds,
+              reason: cleanReason,
+              preserved_financial_history: true,
+            },
+          }),
+        ]);
+
+        await reportSecurityEvent({
+          event: 'member_accounts_bulk_deleted',
+          severity: 'critical',
+          ip,
+          path: '/api/admin/members/action',
+          actorId: actor.profile.id,
+          details: { deleted_count: deletedIds.length, target_profile_ids: deletedIds, reason: cleanReason },
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        deleted_ids: deletedIds,
+        deleted_count: deletedIds.length,
+      });
+    }
 
     if (!profile_id || !['suspend', 'restore', 'delete', 'update_permissions'].includes(action)) {
       return NextResponse.json({ error: 'Invalid member action request.' }, { status: 400 });

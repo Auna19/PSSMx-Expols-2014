@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, FileUp, Landmark, PlusCircle, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { EXPENSE_CATEGORIES, validateUploadFile } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import { formatDate, formatNaira } from '@/lib/formatters';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -307,7 +308,7 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
                 <label className="block text-xs font-semibold text-slate-700">
                   Supporting Document or Receipt
                 </label>
-                <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
+                <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
               </div>
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-semibold text-navy-900 hover:border-navy-700">
                 <FileUp className="h-4 w-4 text-slate-400" />
@@ -315,9 +316,10 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
                 <input
                   type="file"
                   accept="image/*,.pdf"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
+                  onChange={async (e) => {
+                    const raw = e.target.files?.[0];
+                    if (!raw) return;
+                    const f = await compressImageIfNeeded(raw, 285);
                     const check = validateUploadFile(f, 'Supporting document');
                     if (!check.valid) {
                       setError(check.error);
@@ -687,7 +689,7 @@ export function AddFinancialEntryModal({
                 <label className="block text-xs font-semibold text-slate-700">
                   Supporting Receipt
                 </label>
-                <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
+                <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
               </div>
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-navy-900 hover:border-navy-700">
                 <FileUp className="h-4 w-4 text-slate-400" />
@@ -695,9 +697,10 @@ export function AddFinancialEntryModal({
                 <input
                   type="file"
                   accept="image/*,.pdf"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
+                  onChange={async (e) => {
+                    const raw = e.target.files?.[0];
+                    if (!raw) return;
+                    const f = await compressImageIfNeeded(raw, 285);
                     const check = validateUploadFile(f, 'Supporting receipt');
                     if (!check.valid) {
                       setError(check.error);

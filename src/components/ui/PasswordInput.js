@@ -10,6 +10,8 @@ export default function PasswordInput({
   required = false,
   className = '',
   id,
+  name,
+  autoComplete = 'new-password',
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -17,8 +19,10 @@ export default function PasswordInput({
     <div className="relative">
       <input
         id={id}
+        name={name}
         type={visible ? 'text' : 'password'}
         required={required}
+        autoComplete={autoComplete}
         value={value}
         onChange={onChange}
         placeholder={placeholder}

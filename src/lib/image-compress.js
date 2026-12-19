@@ -25,29 +25,44 @@ export async function compressImageIfNeeded(file, targetMaxKB = 285) {
     });
     URL.revokeObjectURL(imgUrl);
 
-    const maxDim = 1600;
-    let width = img.naturalWidth || img.width;
-    let height = img.naturalHeight || img.height;
-    if (width > maxDim || height > maxDim) {
-      const ratio = Math.min(maxDim / width, maxDim / height);
-      width = Math.max(1, Math.round(width * ratio));
-      height = Math.max(1, Math.round(height * ratio));
-    }
+    const naturalW = img.naturalWidth || img.width;
+    const naturalH = img.naturalHeight || img.height;
+    const dimensionCaps = [1600, 1200, 960, 720];
+    const qualities = [0.85, 0.74, 0.62, 0.5, 0.4];
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
-    ctx.drawImage(img, 0, 0, width, height);
 
-    const qualities = [0.82, 0.7, 0.58, 0.45, 0.35];
     let bestBlob = null;
-    for (const q of qualities) {
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', q));
-      if (!blob) break;
-      bestBlob = blob;
-      if (blob.size <= targetBytes) break;
+
+    for (const maxDim of dimensionCaps) {
+      let width = naturalW;
+      let height = naturalH;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      for (const q of qualities) {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', q));
+        if (!blob) break;
+        if (!bestBlob || blob.size < bestBlob.size) {
+          bestBlob = blob;
+        }
+        if (blob.size <= targetBytes) {
+          bestBlob = blob;
+          break;
+        }
+      }
+
+      if (bestBlob && bestBlob.size <= targetBytes) break;
     }
 
     if (!bestBlob || bestBlob.size >= file.size) {

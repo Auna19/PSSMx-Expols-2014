@@ -5,6 +5,7 @@ import { CheckCircle2, Save, Upload, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { NIGERIAN_STATES, validateUploadFile } from '@/lib/constants';
+import { compressImageIfNeeded } from '@/lib/image-compress';
 import UploadInfoHint from '@/components/ui/UploadInfoHint';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -49,8 +50,9 @@ export default function MyProfilePage() {
   }, [profile]);
 
   const handleAvatarUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !profile?.user_id) return;
+    const raw = e.target.files?.[0];
+    if (!raw || !profile?.user_id) return;
+    const file = await compressImageIfNeeded(raw, 285);
     const check = validateUploadFile(file, 'Profile photo');
     if (!check.valid) {
       setUploadError(check.error);
@@ -123,7 +125,7 @@ export default function MyProfilePage() {
                 <span>Change Photo</span>
                 <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
               </label>
-              <UploadInfoHint text="Required size: 250 KB – 300 KB (max 300 KB). Accepted formats: JPG or PNG." />
+              <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted formats: JPG or PNG." />
             </div>
             {uploadError && (
               <p className="mt-1.5 text-xs font-semibold text-rose-600">{uploadError}</p>

@@ -88,7 +88,7 @@ export default function GallerySection({ items = [], limit = null }) {
                 <span className="inline-block rounded-md bg-gold-100 px-2 py-0.5 text-[11px] font-semibold text-gold-600">
                   {item.category_name || 'Memories'}
                 </span>
-                <h3 className="mt-2 text-base font-semibold text-navy-900 line-clamp-1">
+                <h3 className="mt-2 break-words [overflow-wrap:anywhere] text-base font-semibold text-navy-900 line-clamp-2">
                   {item.title}
                 </h3>
                 {item.caption && (
@@ -157,7 +157,9 @@ export default function GallerySection({ items = [], limit = null }) {
                   {lightboxIndex + 1} / {visibleItems.length}
                 </span>
               </div>
-              <h4 className="mt-2 text-lg font-bold">{visibleItems[lightboxIndex].title}</h4>
+              <h4 className="mt-2 break-words [overflow-wrap:anywhere] text-lg font-bold">
+                {visibleItems[lightboxIndex].title}
+              </h4>
               {visibleItems[lightboxIndex].caption && (
                 <p className="mt-1 text-sm text-slate-300">
                   {visibleItems[lightboxIndex].caption}
