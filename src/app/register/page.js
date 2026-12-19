@@ -329,7 +329,7 @@ export default function RegisterPage() {
                       required
                       value={form.last_name}
                       onChange={(e) => updateField('last_name', e.target.value)}
-                      placeholder="e.g. Kamaye"
+                      placeholder="e.g. Kwatu"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>

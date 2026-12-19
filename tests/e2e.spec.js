@@ -221,7 +221,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
   test('Registration validates minimum password length and password confirmation match', async ({ page }) => {
     await page.goto('/register');
     await page.locator('input[placeholder="e.g. Sarah"]').fill('Test');
-    await page.locator('input[placeholder="e.g. Kamaye"]').fill('Alumni');
+    await page.locator('input[placeholder="e.g. Kwatu"]').fill('Alumni');
     await page.locator('input[type="email"]').fill('qa.validation@example.com');
     await page.locator('input[type="tel"]').first().fill('+2348012345678');
     const selects = page.locator('select[required]');
