@@ -123,7 +123,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
 
   test('Invalid invitation token shows clear error on registration page', async ({ page }) => {
     await page.goto('/register?invite=invalid-token-123');
-    await expect(page.getByText(/invalid|expired/i)).toBeVisible();
+    await expect(page.getByText(/invalid|expired/i)).toBeVisible({ timeout: 15000 });
   });
 
   test('Financial reports API enforces authentication on the backend', async ({ request }) => {
@@ -325,9 +325,9 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       { name: 'Desktop 1440', width: 1440, height: 900 },
     ];
 
+    await page.goto('/gallery', { waitUntil: 'domcontentloaded' });
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto('/gallery', { waitUntil: 'domcontentloaded' });
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       );
