@@ -131,15 +131,23 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     expect(res.status()).toBe(401);
   });
 
-  test('PWA manifest and service worker are served properly', async ({ request }) => {
+  test('PWA manifest, service worker, and Android Digital Asset Links are served properly', async ({ request }) => {
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
     const manifest = await manifestRes.json();
+    expect(manifest.id).toBe('/');
     expect(manifest.short_name).toBe('PSSMx Expols');
     expect(manifest.display).toBe('standalone');
 
     const swRes = await request.get('/sw.js');
     expect(swRes.status()).toBe(200);
+
+    const assetLinksRes = await request.get('/.well-known/assetlinks.json');
+    expect(assetLinksRes.status()).toBe(200);
+    const assetLinks = await assetLinksRes.json();
+    expect(Array.isArray(assetLinks)).toBe(true);
+    expect(assetLinks[0]?.target?.package_name).toBe('ng.com.expols.app');
+    expect(assetLinks[0]?.target?.sha256_cert_fingerprints?.length).toBeGreaterThanOrEqual(1);
   });
 
   test('Security headers and unauthenticated admin API protections are active', async ({ request }) => {

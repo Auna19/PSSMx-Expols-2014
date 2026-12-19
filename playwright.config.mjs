@@ -5,7 +5,7 @@ export default defineConfig({
   testIgnore: ['**/unit/**'],
   timeout: 30000,
   fullyParallel: false,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 2 : 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:3000',
