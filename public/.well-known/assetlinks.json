@@ -1,0 +1,14 @@
+﻿[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ng.com.expols.app",
+      "sha256_cert_fingerprints": [
+        "04:E6:C2:9D:21:76:B5:CD:3F:B9:DC:CB:86:F7:DC:EB:C3:54:5E:FC:2E:F6:6B:C8:EC:8B:64:15:70:12:D6:B4"
+      ]
+    }
+  }
+]

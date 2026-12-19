@@ -11,7 +11,9 @@
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test",
     "test:load": "node scripts/load-test.mjs",
-    "verify": "npm run test:unit && npm run build && npx playwright test"
+    "verify": "npm run test:unit && npm run build && npx playwright test",
+    "android:build": "node scripts/build-android-apk.mjs",
+    "android:fingerprint": "node scripts/build-android-apk.mjs --fingerprint-only"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -27,6 +29,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@bubblewrap/cli": "^1.28.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.1.4",
     "eslint": "^9.24.0",

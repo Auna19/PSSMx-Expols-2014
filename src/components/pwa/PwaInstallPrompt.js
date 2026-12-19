@@ -18,7 +18,8 @@ export default function PwaInstallPrompt() {
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+      window.navigator.standalone === true ||
+      document.referrer.startsWith('android-app://');
     if (isStandalone) return;
 
     const dismissedUntil = Number(window.localStorage.getItem(DISMISS_KEY) || 0);

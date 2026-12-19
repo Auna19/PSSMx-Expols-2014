@@ -32,3 +32,18 @@ yarn-error.log*
 # playwright
 /test-results/
 /playwright-report/
+
+# android / bubblewrap
+*.keystore
+*.jks
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app-release-signed.apk
+android/app-release-bundle.aab
+android/app-release-unsigned-aligned.apk
+android/app-release-signed.apk.idsig
+android/pssmx-expols-release.apk
+android/pssmx-expols-release.aab
+android/keystore-credentials.txt
