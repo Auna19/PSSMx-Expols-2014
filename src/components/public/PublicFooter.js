@@ -69,6 +69,11 @@ export default function PublicFooter({ content }) {
                   Join the Alumni
                 </Link>
               </li>
+              <li>
+                <Link href="/privacy" className="hover:text-white transition-colors">
+                  Privacy Policy
+                </Link>
+              </li>
             </ul>
           </div>
 

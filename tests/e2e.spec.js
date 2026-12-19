@@ -148,6 +148,12 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     expect(Array.isArray(assetLinks)).toBe(true);
     expect(assetLinks[0]?.target?.package_name).toBe('ng.com.expols.app');
     expect(assetLinks[0]?.target?.sha256_cert_fingerprints?.length).toBeGreaterThanOrEqual(1);
+
+    const privacyRes = await request.get('/privacy');
+    expect(privacyRes.status()).toBe(200);
+    const privacyHtml = await privacyRes.text();
+    expect(privacyHtml).toContain('Privacy Policy');
+    expect(privacyHtml).toContain('ng.com.expols.app');
   });
 
   test('Security headers and unauthenticated admin API protections are active', async ({ request }) => {
