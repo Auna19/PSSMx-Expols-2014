@@ -33,6 +33,7 @@ In your Supabase Dashboard → **SQL Editor**, run the migration files in order:
 6. `supabase/migrations/006_push_notifications.sql`
 7. `supabase/migrations/007_direct_messages_and_chat_fixes.sql`
 8. `supabase/migrations/008_security_and_schema_fixes.sql`
+9. `supabase/migrations/009_fix_chat_rls_recursion.sql`
 
 ### 2. Configure Environment Variables
 Create a `.env.local` file in the project root (and add the same variables to your Vercel Project Environment Variables) with your Supabase keys, VAPID keys for Android Web Push, and optional Resend/Security/Upstash settings:

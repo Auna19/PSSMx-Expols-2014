@@ -14,7 +14,7 @@ import {
 } from '@/lib/preferences';
 
 export default function SettingsPage() {
-  const { profile, refreshProfile } = useProfile();
+  const { profile, loading: profileLoading, refreshProfile } = useProfile();
   const toast = useToast();
   const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY_SETTINGS);
   const [notifs, setNotifs] = useState(DEFAULT_NOTIFICATION_PREFERENCES);
@@ -144,7 +144,11 @@ export default function SettingsPage() {
             <Shield className="h-5 w-5 text-navy-900" />
             <h2 className="text-base font-bold text-navy-900">Alumni Directory Privacy</h2>
           </div>
-          {savingPrefs && <span className="text-[11px] font-medium text-slate-500">Saving...</span>}
+          {profileLoading ? (
+            <span className="text-[11px] font-medium text-slate-500">Loading...</span>
+          ) : (
+            savingPrefs && <span className="text-[11px] font-medium text-slate-500">Saving...</span>
+          )}
         </div>
         <div className="space-y-3 text-xs">
           {[
@@ -162,7 +166,7 @@ export default function SettingsPage() {
               <input
                 type="checkbox"
                 checked={Boolean(privacy[item.key])}
-                disabled={savingPrefs}
+                disabled={profileLoading || !profile?.id || savingPrefs}
                 onChange={(e) => handleTogglePrivacy(item.key, e.target.checked)}
                 className="h-4 w-4 shrink-0 rounded text-navy-900"
               />
@@ -178,7 +182,11 @@ export default function SettingsPage() {
             <Bell className="h-5 w-5 text-gold-600" />
             <h2 className="text-base font-bold text-navy-900">Notification Preferences</h2>
           </div>
-          {savingPrefs && <span className="text-[11px] font-medium text-slate-500">Saving...</span>}
+          {profileLoading ? (
+            <span className="text-[11px] font-medium text-slate-500">Loading...</span>
+          ) : (
+            savingPrefs && <span className="text-[11px] font-medium text-slate-500">Saving...</span>
+          )}
         </div>
         <div className="space-y-3 text-xs">
           {[
@@ -195,7 +203,7 @@ export default function SettingsPage() {
               <input
                 type="checkbox"
                 checked={Boolean(notifs[item.key])}
-                disabled={savingPrefs}
+                disabled={profileLoading || !profile?.id || savingPrefs}
                 onChange={(e) => handleToggleNotif(item.key, e.target.checked)}
                 className="h-4 w-4 shrink-0 rounded text-navy-900"
               />
@@ -205,7 +213,7 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={savePreferences}
-          disabled={savingPrefs}
+          disabled={profileLoading || !profile?.id || savingPrefs}
           className="motion-btn rounded-xl bg-navy-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
         >
           {savingPrefs ? 'Saving...' : 'Save Preferences'}

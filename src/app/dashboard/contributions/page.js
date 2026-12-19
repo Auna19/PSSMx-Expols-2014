@@ -28,7 +28,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export default function MyContributionsPage() {
-  const { profile } = useProfile();
+  const { profile, loading: profileLoading } = useProfile();
   const toast = useToast();
   const [selectedYear, setSelectedYear] = useState(2026);
   const [monthsRecords, setMonthsRecords] = useState([]);
@@ -114,6 +114,10 @@ export default function MyContributionsPage() {
     setError('');
     setSuccess('');
 
+    if (!profile?.id) {
+      setError('Your profile is still loading. Please wait a moment and try again.');
+      return;
+    }
     if (selectedKeys.length === 0) {
       setError('Please select at least one outstanding month.');
       return;
@@ -556,7 +560,7 @@ export default function MyContributionsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || profileLoading || !profile?.id}
                   className="rounded-xl bg-navy-900 px-6 py-2.5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
                 >
                   {submitting ? 'Submitting...' : 'Submit Payment Evidence'}

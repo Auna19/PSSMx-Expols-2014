@@ -271,7 +271,7 @@ export default function RegisterPage() {
                       required
                       value={form.first_name}
                       onChange={(e) => updateField('first_name', e.target.value)}
-                      placeholder="e.g. Ibrahim"
+                      placeholder="e.g. Sarah"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -283,7 +283,7 @@ export default function RegisterPage() {
                       type="text"
                       value={form.middle_name}
                       onChange={(e) => updateField('middle_name', e.target.value)}
-                      placeholder="e.g. Musa"
+                      placeholder="e.g. Tyabo"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>
@@ -296,7 +296,7 @@ export default function RegisterPage() {
                       required
                       value={form.last_name}
                       onChange={(e) => updateField('last_name', e.target.value)}
-                      placeholder="e.g. Bello"
+                      placeholder="e.g. Kamaye"
                       className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-700"
                     />
                   </div>

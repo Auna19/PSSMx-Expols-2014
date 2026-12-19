@@ -96,26 +96,16 @@ export default function CommunityChatPage() {
 
   const loadChannelsAndDms = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
-    const supabase = createClient();
-    const [groupsRes, dmRes] = await Promise.all([
-      supabase
-        .from('chat_groups')
-        .select('*')
-        .eq('is_direct', false)
-        .order('is_default', { ascending: false })
-        .order('created_at', { ascending: true }),
-      fetch('/api/chat/dm').then((r) => (r.ok ? r.json() : { threads: [] })).catch(() => ({ threads: [] })),
+    const [channelsRes, dmRes] = await Promise.all([
+      fetch('/api/chat/channels')
+        .then((r) => (r.ok ? r.json() : { channels: [] }))
+        .catch(() => ({ channels: [] })),
+      fetch('/api/chat/dm')
+        .then((r) => (r.ok ? r.json() : { threads: [] }))
+        .catch(() => ({ threads: [] })),
     ]);
 
-    let channelList = groupsRes.data || [];
-    if (groupsRes.error) {
-      const fallbackRes = await supabase
-        .from('chat_groups')
-        .select('*')
-        .order('is_default', { ascending: false })
-        .order('created_at', { ascending: true });
-      channelList = (fallbackRes.data || []).filter((g) => !g.is_direct);
-    }
+    const channelList = channelsRes.channels || [];
     const threadsList = dmRes.threads || [];
     setGroups(channelList);
     setDmThreads(threadsList);

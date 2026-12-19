@@ -43,7 +43,10 @@ export default function AlumniDirectoryPage() {
     const q = search.trim().toLowerCase();
     const loc = locationFilter.trim().toLowerCase();
     return members.filter((m) => {
-      const fullName = `${m.first_name || ''} ${m.middle_name || ''} ${m.last_name || ''}`.toLowerCase();
+      const fullName = [m.first_name, m.middle_name, m.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       const matchesName =
         !q ||
         (m.first_name || '').toLowerCase().includes(q) ||
