@@ -133,7 +133,7 @@ async function resolveBubblewrapConfig(log) {
 function writeAssetLinks(sha256Fingerprint) {
   fs.mkdirSync(path.dirname(ASSETLINKS_PATH), { recursive: true });
   const existing = fs.existsSync(ASSETLINKS_PATH)
-    ? JSON.parse(fs.readFileSync(ASSETLINKS_PATH, 'utf8'))
+    ? JSON.parse(fs.readFileSync(ASSETLINKS_PATH, 'utf8').replace(/^\uFEFF/, ''))
     : [];
   const existingFps = Array.isArray(existing)
     ? existing
