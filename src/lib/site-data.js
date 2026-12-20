@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseServerConfigured } from './supabase/server';
+import { createAdminClient } from './supabase/admin';
 import { DEFAULT_GALLERY_ITEMS, DEFAULT_SITE_CONTENT } from './constants';
 
 function createPublicClient() {
@@ -35,14 +36,14 @@ async function fetchPublicSiteData() {
 
   try {
     const supabase = createPublicClient();
-    const [settingsRes, galleryRes, statsRes, finRes] = await Promise.all([
+    const admin = process.env.SUPABASE_SERVICE_ROLE_KEY ? createAdminClient() : supabase;
+    const [settingsRes, galleryRes, statsRes] = await Promise.all([
       supabase.from('site_settings').select('key, value'),
       supabase
         .from('gallery')
         .select('id, title, caption, image_url, is_featured, display_order, gallery_categories(name, slug)')
         .order('display_order', { ascending: true }),
-      supabase.rpc('get_public_stats'),
-      supabase.rpc('get_financial_summary'),
+      admin.rpc('get_public_stats'),
     ]);
 
     const content = { ...DEFAULT_SITE_CONTENT };
@@ -67,11 +68,9 @@ async function fetchPublicSiteData() {
       : DEFAULT_GALLERY_ITEMS;
 
     const baseStats = statsRes.data || fallback.stats;
-    const finSummary = finRes?.data || null;
     const stats = {
       ...baseStats,
       current_available_balance:
-        finSummary?.current_balance ??
         baseStats.current_available_balance ??
         baseStats.total_approved_contributions ??
         0,

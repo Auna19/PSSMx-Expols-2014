@@ -43,7 +43,10 @@ export default function AdminExpensesPage() {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     const [sumRes, expRes, txRes] = await Promise.all([
-      supabase.rpc('get_financial_summary'),
+      fetch('/api/financial-summary', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { summary: null }))
+        .then((d) => ({ data: d.summary || null }))
+        .catch(() => ({ data: null })),
       supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
       supabase.from('financial_transactions').select('*').order('transaction_date', { ascending: false }),
     ]);
@@ -139,7 +142,7 @@ export default function AdminExpensesPage() {
           </p>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
           {(canSetOpening && (!hasOpening || role === 'super_admin')) && (
             <button
               type="button"
@@ -240,7 +243,7 @@ export default function AdminExpensesPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">Transaction Type</label>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">Export Ledger Type</label>
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}

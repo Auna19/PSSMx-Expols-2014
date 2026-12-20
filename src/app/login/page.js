@@ -34,7 +34,7 @@ export default function LoginPage() {
     setError('');
 
     if (!isSupabaseConfigured()) {
-      setError('Supabase is not configured yet. Please add your NEXT_PUBLIC_SUPABASE_URL and ANON_KEY to .env.local.');
+      setError('Service is temporarily unavailable. Please try again shortly.');
       return;
     }
 
@@ -168,6 +168,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -113,7 +113,7 @@ export default function RegisterPage() {
     setSuccessMsg('');
 
     if (!isSupabaseConfigured()) {
-      setError('Supabase is not configured yet. Please add your credentials to .env.local.');
+      setError('Service is temporarily unavailable. Please try again shortly.');
       return;
     }
 
@@ -242,11 +242,6 @@ export default function RegisterPage() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p>{error}</p>
-                {error.includes('Claim Account') && (
-                  <Link href="/claim-account" className="mt-1 inline-block font-bold underline">
-                    Go to Claim Account →
-                  </Link>
-                )}
               </div>
             </div>
           )}

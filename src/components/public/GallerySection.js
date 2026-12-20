@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 
 const CATEGORIES = [
@@ -26,6 +26,21 @@ export default function GallerySection({ items = [], limit = null }) {
 
   const openLightbox = (idx) => setLightboxIndex(idx);
   const closeLightbox = () => setLightboxIndex(null);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft' && visibleItems.length > 1) {
+        setLightboxIndex((prev) => (prev > 0 ? prev - 1 : visibleItems.length - 1));
+      } else if (e.key === 'ArrowRight' && visibleItems.length > 1) {
+        setLightboxIndex((prev) => (prev < visibleItems.length - 1 ? prev + 1 : 0));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, visibleItems.length]);
 
   const goPrev = (e) => {
     e.stopPropagation();
@@ -69,8 +84,16 @@ export default function GallerySection({ items = [], limit = null }) {
           {visibleItems.map((item, idx) => (
             <div
               key={item.id || idx}
+              role="button"
+              tabIndex={0}
               onClick={() => openLightbox(idx)}
-              className="motion-card group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openLightbox(idx);
+                }
+              }}
+              className="motion-card group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-900"
             >
               <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
                 <img
@@ -92,7 +115,7 @@ export default function GallerySection({ items = [], limit = null }) {
                   {item.title}
                 </h3>
                 {item.caption && (
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500 line-clamp-2">
+                  <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-500 line-clamp-2">
                     {item.caption}
                   </p>
                 )}
@@ -140,13 +163,16 @@ export default function GallerySection({ items = [], limit = null }) {
 
           <div
             key={lightboxIndex}
+            role="dialog"
+            aria-modal="true"
+            aria-label={visibleItems[lightboxIndex].title || 'Photo preview'}
             onClick={(e) => e.stopPropagation()}
-            className="motion-scale-in max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-navy-900 shadow-2xl"
+            className="motion-scale-in max-h-[90vh] max-w-4xl overflow-y-auto rounded-2xl bg-navy-900 shadow-2xl"
           >
             <img
               src={visibleItems[lightboxIndex].image_url}
               alt={visibleItems[lightboxIndex].title}
-              className="max-h-[72vh] w-full object-contain bg-black"
+              className="max-h-[70vh] w-full object-contain bg-black"
             />
             <div className="p-5 text-white">
               <div className="flex items-center justify-between gap-4">
@@ -161,7 +187,7 @@ export default function GallerySection({ items = [], limit = null }) {
                 {visibleItems[lightboxIndex].title}
               </h4>
               {visibleItems[lightboxIndex].caption && (
-                <p className="mt-1 text-sm text-slate-300">
+                <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm text-slate-300">
                   {visibleItems[lightboxIndex].caption}
                 </p>
               )}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pssmx-expols-v4';
+const CACHE_NAME = 'pssmx-expols-v5';
 const STATIC_ASSETS = [
   '/offline.html',
   '/images/logo-expols.png',
@@ -40,10 +40,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match(request);
-        return cached || caches.match('/offline.html');
-      })
+      fetch(request).catch(() => caches.match('/offline.html'))
     );
     return;
   }

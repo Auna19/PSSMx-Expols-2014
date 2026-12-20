@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Lock } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
 import BackButton from '@/components/ui/BackButton';
@@ -11,17 +11,29 @@ import { useToast } from '@/components/ui/ToastProvider';
 export default function ResetPasswordPage() {
   const router = useRouter();
   const toast = useToast();
+  const formRef = useRef(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
+  useEffect(() => {
+    const clearFields = () => {
+      setPassword('');
+      setConfirm('');
+      formRef.current?.reset();
+    };
+    clearFields();
+    window.addEventListener('pageshow', clearFields);
+    return () => window.removeEventListener('pageshow', clearFields);
+  }, []);
+
   const handleUpdate = async (e) => {
     e.preventDefault();
     setError('');
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirm) {
@@ -38,9 +50,11 @@ export default function ResetPasswordPage() {
       setError(err.message);
       toast.error(err.message);
     } else {
+      // Revoke all other active sessions so stolen credentials cannot survive a password reset
+      await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
       setDone(true);
       toast.success('Password updated! Redirecting to login...');
-      setTimeout(() => router.push('/login'), 2000);
+      setTimeout(() => window.location.assign('/login'), 1800);
     }
   };
 
@@ -63,14 +77,14 @@ export default function ResetPasswordPage() {
             <span>Password updated! Redirecting to login...</span>
           </div>
         ) : (
-          <form onSubmit={handleUpdate} autoComplete="off" className="mt-6 space-y-4">
+          <form ref={formRef} onSubmit={handleUpdate} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">New Password</label>
               <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
+                placeholder="Minimum 8 characters"
               />
             </div>
             <div>

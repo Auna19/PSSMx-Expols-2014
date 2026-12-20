@@ -54,7 +54,10 @@ export default function AdminOverviewPage() {
       supabase.from('profiles').select('id, account_status').eq('is_deleted', false),
       supabase.from('payment_submissions').select('id').eq('status', 'pending'),
       supabase.from('events').select('id').gte('event_date', todayIso),
-      supabase.rpc('get_financial_summary'),
+      fetch('/api/financial-summary', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { summary: null }))
+        .then((d) => ({ data: d.summary || null }))
+        .catch(() => ({ data: null })),
       supabase
         .from('audit_logs')
         .select('*, actor:profiles!actor_id(first_name, last_name)')

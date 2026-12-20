@@ -1,20 +1,51 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
-import { getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 import { reportSecurityEvent } from '@/lib/security-alerts';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_FIN_AMOUNT = 999_999_999_999.99;
+
+function sanitizeOptionalStorageUrl(val) {
+  const s = String(val || '').trim();
+  if (!s) return null;
+  if (s.includes('..') || s.includes('\\')) return null;
+  if (/^https?:\/\//i.test(s)) {
+    const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    return supaUrl && s.startsWith(supaUrl) ? s : null;
+  }
+  return s;
+}
 
 export async function POST(request) {
   try {
     const ip = getClientIp(request);
+    const rl = await checkRateLimitAsync(`opening-balance:${ip}`, { limit: 20, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const actor = await getAuthenticatedActor();
+    if (!actor) {
+      await reportSecurityEvent({
+        event: 'unauthorized_opening_balance_probe',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/opening-balance',
+      });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     if (!canPerform(actor, 'set_opening_balance')) {
       await reportSecurityEvent({
         event: 'unauthorized_opening_balance_probe',
         severity: 'warning',
         ip,
         path: '/api/admin/opening-balance',
-        actorId: actor?.profile?.id || null,
+        actorId: actor.profile.id,
       });
       return NextResponse.json(
         { error: 'Unauthorized: only Super Admin or an authorised Finance Officer can set opening balance.' },
@@ -31,14 +62,21 @@ export async function POST(request) {
       correction_reason,
       correction_mode,
     } = body;
-    const numericAmount = Number(amount);
+    const isValidAmountInput =
+      typeof amount === 'number' || (typeof amount === 'string' && amount.trim() !== '');
+    const numericAmount = isValidAmountInput ? Number(amount) : NaN;
 
-    if (Number.isNaN(numericAmount) || numericAmount < 0) {
-      return NextResponse.json({ error: 'Please enter a valid non-negative opening balance amount.' }, { status: 400 });
+    if (!Number.isFinite(numericAmount) || numericAmount < 0 || numericAmount > MAX_FIN_AMOUNT) {
+      return NextResponse.json(
+        { error: 'Please enter a valid finite non-negative opening balance amount.' },
+        { status: 400 }
+      );
     }
-    if (!effective_date) {
-      return NextResponse.json({ error: 'Effective date is required.' }, { status: 400 });
+    const cleanDate = String(effective_date || '').trim();
+    if (!DATE_RE.test(cleanDate)) {
+      return NextResponse.json({ error: 'A valid effective date (YYYY-MM-DD) is required.' }, { status: 400 });
     }
+    const safeDocUrl = sanitizeOptionalStorageUrl(supporting_document_url);
 
     const admin = createAdminClient();
     const { data: existing } = await admin
@@ -74,9 +112,9 @@ export async function POST(request) {
         .update({
           previous_amount: existing.amount,
           amount: finalAmount,
-          effective_date,
+          effective_date: cleanDate,
           description: description?.trim() || existing.description,
-          supporting_document_url: supporting_document_url || existing.supporting_document_url,
+          supporting_document_url: safeDocUrl || existing.supporting_document_url,
           correction_reason: correction_reason.trim(),
           updated_by: actor.profile.id,
           updated_at: new Date().toISOString(),
@@ -124,9 +162,9 @@ export async function POST(request) {
       .from('opening_balances')
       .insert({
         amount: numericAmount,
-        effective_date,
+        effective_date: cleanDate,
         description: description?.trim() || 'Existing association funds collected before platform launch',
-        supporting_document_url: supporting_document_url || null,
+        supporting_document_url: safeDocUrl,
         includes_prior_contributions: true,
         is_active: true,
         created_by: actor.profile.id,

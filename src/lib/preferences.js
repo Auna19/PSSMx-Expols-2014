@@ -32,7 +32,8 @@ export function shouldShowDirectoryField(privacySettings, field) {
   if (field === 'whatsapp') return priv.show_whatsapp !== false;
   if (field === 'location') return priv.show_location !== false;
   if (field === 'occupation') return priv.show_occupation !== false;
-  return true;
+  // Fail-closed for any unknown or unmapped PII fields
+  return false;
 }
 
 /**

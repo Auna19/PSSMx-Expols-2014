@@ -1,7 +1,19 @@
 #!/bin/sh
 echo "=========================================="
-echo "PSSMx Expols: Running build & Playwright E2E checks before push..."
+echo "PSSMx Expols: Running lint, unit tests, build & Playwright E2E checks before push..."
 echo "=========================================="
+
+npm run lint
+if [ $? -ne 0 ]; then
+  echo "ESLint failed. Aborting git push."
+  exit 1
+fi
+
+npm run test:unit
+if [ $? -ne 0 ]; then
+  echo "Unit tests failed. Aborting git push."
+  exit 1
+fi
 
 npm run build
 if [ $? -ne 0 ]; then
@@ -15,5 +27,5 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
-echo "All Playwright E2E tests passed! Proceeding with git push."
+echo "All unit tests, build & Playwright E2E tests passed! Proceeding with git push."
 exit 0

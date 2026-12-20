@@ -148,47 +148,23 @@ export default function MyContributionsPage() {
         return { year: found.year, month: found.month, label: found.label };
       });
 
-      const totalAmount = selectedKeys.length * MONTHLY_DUES_AMOUNT;
-
-      const { data: sub, error: subErr } = await supabase
-        .from('payment_submissions')
-        .insert({
-          member_id: profile.id,
+      const submitRes = await fetch('/api/contributions/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           selected_months: selectedMonthObjects,
-          month_count: selectedKeys.length,
-          total_amount: totalAmount,
           payment_date: paymentDate,
           payment_reference: reference.trim() || null,
           receipt_url: filePath,
-          receipt_name: receiptFile.name,
           note: note.trim() || null,
-          status: 'pending',
-        })
-        .select('id')
-        .single();
+        }),
+      });
+      const submitJson = await submitRes.json();
 
-      if (subErr) {
-        setError(subErr.message);
+      if (!submitRes.ok) {
+        setError(submitJson.error || 'Could not submit payment.');
         setSubmitting(false);
         return;
-      }
-
-      // Mark selected contribution_months as pending
-      for (const m of selectedMonthObjects) {
-        await supabase.from('contribution_months').upsert(
-          {
-            member_id: profile.id,
-            year: m.year,
-            month: m.month,
-            amount: MONTHLY_DUES_AMOUNT,
-            status: 'pending',
-            source: 'platform',
-            payment_submission_id: sub.id,
-            payment_date: paymentDate,
-            payment_reference: reference.trim() || null,
-          },
-          { onConflict: 'member_id,year,month' }
-        );
       }
 
       setSuccess('Payment evidence submitted! An administrator will review and verify it.');

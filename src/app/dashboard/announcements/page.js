@@ -23,13 +23,15 @@ export default function AnnouncementsPage() {
 
   const load = async () => {
     if (!isSupabaseConfigured()) return;
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('announcements')
-      .select('*, author:profiles!author_id(first_name, last_name)')
-      .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false });
-    setItems(data || []);
+    try {
+      const res = await fetch('/api/announcements', { cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok) {
+        setItems(json.announcements || []);
+      }
+    } catch {
+      setItems([]);
+    }
   };
 
   useEffect(() => {
@@ -38,41 +40,49 @@ export default function AnnouncementsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const supabase = createClient();
-    const { error: insErr } = await supabase.from('announcements').insert({
-      title: title.trim(),
-      content: content.trim(),
-      priority,
-      is_pinned: isPinned,
-      author_id: profile?.id,
-    });
-
-    if (!insErr) {
-      fetch('/api/push/notify', {
+    try {
+      const res = await fetch('/api/announcements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind: 'announcement',
           title: title.trim(),
-          message: content.trim(),
+          content: content.trim(),
+          priority,
+          is_pinned: isPinned,
         }),
-      }).catch(() => {});
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Could not publish announcement.');
+        return;
+      }
+      setTitle('');
+      setContent('');
+      setModalOpen(false);
+      toast.success('Announcement published.');
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'Could not publish announcement.');
     }
-
-    setTitle('');
-    setContent('');
-    setModalOpen(false);
-    toast.success('Announcement published.');
-    await load();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    const supabase = createClient();
-    await supabase.from('announcements').delete().eq('id', deleteTarget.id);
-    setDeleteTarget(null);
-    toast.info('Announcement deleted.');
-    await load();
+    try {
+      const res = await fetch(`/api/announcements?id=${encodeURIComponent(deleteTarget.id)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Could not delete announcement.');
+        return;
+      }
+      setDeleteTarget(null);
+      toast.info('Announcement deleted.');
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'Could not delete announcement.');
+    }
   };
 
   return (

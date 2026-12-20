@@ -1,5 +1,40 @@
-async function loadXlsx() {
-  return await import('xlsx');
+async function loadWriteExcelFile() {
+  const mod = await import('write-excel-file/browser');
+  return mod.default || mod;
+}
+
+function toExcelCell(value, options = {}) {
+  const safe = sanitizeSpreadsheetCell(value);
+  if (typeof safe === 'number' && Number.isFinite(safe)) {
+    return { value: safe, type: Number, ...options };
+  }
+  if (typeof safe === 'boolean') {
+    return { value: safe, type: Boolean, ...options };
+  }
+  return { value: String(safe), type: String, ...options };
+}
+
+/**
+ * Neutralizes spreadsheet formula injection (CSV/Excel injection) by prefixing
+ * string cells starting with =, +, -, @, TAB, or CR with a single quote.
+ */
+export function sanitizeSpreadsheetCell(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  const str = String(value);
+  if (/^[\t\r\n ]*[=+\-@]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+function escapeCsvCell(value) {
+  const safe = sanitizeSpreadsheetCell(value);
+  const str = String(safe);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
 }
 
 async function loadPdfLibs() {
@@ -43,19 +78,30 @@ export function formatDateTime(dateStr) {
 }
 
 export async function exportToCSV(rows, filename = 'export.csv') {
-  const XLSX = await loadXlsx();
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const csv = XLSX.utils.sheet_to_csv(ws);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  if (!Array.isArray(rows) || rows.length === 0) {
+    triggerDownload(new Blob([''], { type: 'text/csv;charset=utf-8;' }), filename);
+    return;
+  }
+  const headers = Object.keys(rows[0]);
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => headers.map((h) => escapeCsvCell(row[h])).join(',')),
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   triggerDownload(blob, filename);
 }
 
 export async function exportToExcel(rows, filename = 'export.xlsx', sheetName = 'Data') {
-  const XLSX = await loadXlsx();
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, filename);
+  const writeXlsxFile = await loadWriteExcelFile();
+  const data = [];
+  if (Array.isArray(rows) && rows.length > 0) {
+    const headers = Object.keys(rows[0]);
+    data.push(headers.map((h) => toExcelCell(h, { fontWeight: 'bold' })));
+    for (const row of rows) {
+      data.push(headers.map((h) => toExcelCell(row[h])));
+    }
+  }
+  await writeXlsxFile(data, { sheet: sheetName }, { fileName: filename });
 }
 
 export async function exportToPDF({ title, subtitle, columns, rows, filename = 'report.pdf' }) {
@@ -142,76 +188,105 @@ export async function exportContributionExcelReport({
   summary,
   filename = 'PSSMx_Contribution_Report.xlsx',
 }) {
-  const XLSX = await loadXlsx();
-  const wb = XLSX.utils.book_new();
+  const writeXlsxFile = await loadWriteExcelFile();
 
   // Sheet 1: Contribution Summary
-  const summaryRows = memberSummary.map((m, idx) => ({
-    'S/N': idx + 1,
-    'Member Name': m.member_name,
-    'Contribution Months': m.months_label,
-    'Number of Months Paid': m.month_count,
-    'Monthly Rate (NGN)': m.monthly_rate,
-    'Total Amount Paid (NGN)': m.total_paid,
-    'Payment Date(s)': m.payment_dates.map((d) => formatDate(d)).join(', '),
-    Source: m.sources.join(', '),
-  }));
-
-  const ws1 = XLSX.utils.json_to_sheet(summaryRows);
-  XLSX.utils.sheet_add_aoa(
-    ws1,
+  const sheet1Data = [
     [
-      [],
-      ['Reporting Period', periodLabel],
-      ['Total Members Who Paid', summary.total_members],
-      ['Total Contribution Months', summary.total_months],
-      ['Total Approved Contributions (NGN)', summary.grand_total],
-    ],
-    { origin: -1 }
-  );
-  ws1['!cols'] = [
-    { wch: 6 },
-    { wch: 26 },
-    { wch: 38 },
-    { wch: 22 },
-    { wch: 18 },
-    { wch: 22 },
-    { wch: 24 },
-    { wch: 22 },
+      'S/N',
+      'Member Name',
+      'Contribution Months',
+      'Number of Months Paid',
+      'Monthly Rate (NGN)',
+      'Total Amount Paid (NGN)',
+      'Payment Date(s)',
+      'Source',
+    ].map((h) => toExcelCell(h, { fontWeight: 'bold' })),
+    ...memberSummary.map((m, idx) => [
+      toExcelCell(idx + 1),
+      toExcelCell(m.member_name),
+      toExcelCell(m.months_label),
+      toExcelCell(Number(m.month_count || 0)),
+      toExcelCell(Number(m.monthly_rate || 0)),
+      toExcelCell(Number(m.total_paid || 0)),
+      toExcelCell(m.payment_dates.map((d) => formatDate(d)).join(', ')),
+      toExcelCell(m.sources.join(', ')),
+    ]),
+    [],
+    [toExcelCell('Reporting Period', { fontWeight: 'bold' }), toExcelCell(periodLabel)],
+    [toExcelCell('Total Members Who Paid', { fontWeight: 'bold' }), toExcelCell(Number(summary.total_members || 0))],
+    [toExcelCell('Total Contribution Months', { fontWeight: 'bold' }), toExcelCell(Number(summary.total_months || 0))],
+    [toExcelCell('Total Approved Contributions (NGN)', { fontWeight: 'bold' }), toExcelCell(Number(summary.grand_total || 0))],
   ];
-  XLSX.utils.book_append_sheet(wb, ws1, 'Contribution Summary');
 
   // Sheet 2: Detailed Contribution Transactions
-  const detailRows = detailedTransactions.map((t, idx) => ({
-    'S/N': idx + 1,
-    'Member Name': t.member_name,
-    'Payment Date': t.payment_date ? formatDate(t.payment_date) : 'Unspecified',
-    'Contribution Month(s)': t.months_label,
-    Type: t.type,
-    Category: t.category,
-    Source: t.source,
-    'Amount (NGN)': t.amount,
-  }));
-
-  const ws2 = XLSX.utils.json_to_sheet(detailRows);
-  XLSX.utils.sheet_add_aoa(
-    ws2,
-    [[], ['Total Approved Contributions Received (NGN)', '', '', '', '', '', '', summary.grand_total]],
-    { origin: -1 }
-  );
-  ws2['!cols'] = [
-    { wch: 6 },
-    { wch: 26 },
-    { wch: 16 },
-    { wch: 36 },
-    { wch: 10 },
-    { wch: 22 },
-    { wch: 22 },
-    { wch: 16 },
+  const sheet2Data = [
+    [
+      'S/N',
+      'Member Name',
+      'Payment Date',
+      'Contribution Month(s)',
+      'Type',
+      'Category',
+      'Source',
+      'Amount (NGN)',
+    ].map((h) => toExcelCell(h, { fontWeight: 'bold' })),
+    ...detailedTransactions.map((t, idx) => [
+      toExcelCell(idx + 1),
+      toExcelCell(t.member_name),
+      toExcelCell(t.payment_date ? formatDate(t.payment_date) : 'Unspecified'),
+      toExcelCell(t.months_label),
+      toExcelCell(t.type),
+      toExcelCell(t.category),
+      toExcelCell(t.source),
+      toExcelCell(Number(t.amount || 0)),
+    ]),
+    [],
+    [
+      toExcelCell('Total Approved Contributions Received (NGN)', { fontWeight: 'bold' }),
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      toExcelCell(Number(summary.grand_total || 0), { fontWeight: 'bold' }),
+    ],
   ];
-  XLSX.utils.book_append_sheet(wb, ws2, 'Detailed Transactions');
 
-  XLSX.writeFile(wb, filename);
+  await writeXlsxFile(
+    [
+      {
+        sheet: 'Contribution Summary',
+        data: sheet1Data,
+        columns: [
+          { width: 6 },
+          { width: 26 },
+          { width: 38 },
+          { width: 22 },
+          { width: 18 },
+          { width: 22 },
+          { width: 24 },
+          { width: 22 },
+        ],
+      },
+      {
+        sheet: 'Detailed Transactions',
+        data: sheet2Data,
+        columns: [
+          { width: 6 },
+          { width: 26 },
+          { width: 16 },
+          { width: 36 },
+          { width: 10 },
+          { width: 22 },
+          { width: 22 },
+          { width: 16 },
+        ],
+      },
+    ],
+    { fileName: filename }
+  );
 }
 
 async function loadLogoDataUrl() {

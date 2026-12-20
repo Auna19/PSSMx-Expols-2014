@@ -1,5 +1,6 @@
 import { createClient } from './supabase/server';
 import { createAdminClient } from './supabase/admin';
+import { canUserPerform } from './constants';
 
 export async function getAuthenticatedActor() {
   const supabase = await createClient();
@@ -36,43 +37,5 @@ export async function getAuthenticatedActor() {
 
 export function canPerform(actor, action) {
   if (!actor) return false;
-  const { role, permissions = {} } = actor;
-
-  if (role === 'super_admin') return true;
-  if (action === 'delete_member') return false; // Super Admin exclusive
-
-  if (role === 'admin') {
-    if (['set_opening_balance', 'add_income', 'view_financial_reports'].includes(action)) {
-      return permissions[action] === true;
-    }
-    if (
-      [
-        'invite_member',
-        'invite_members',
-        'create_member',
-        'create_member_account',
-        'suspend_member',
-        'restore_member',
-        'add_expense',
-        'export_reports',
-        'view_members',
-        'verify_payments',
-      ].includes(action)
-    ) {
-      return permissions[action] !== false;
-    }
-    return false;
-  }
-
-  if (role === 'finance_officer') {
-    if (['set_opening_balance', 'add_income'].includes(action)) {
-      return permissions[action] === true;
-    }
-    if (['add_expense', 'export_reports', 'view_financial_reports', 'view_members', 'verify_payments'].includes(action)) {
-      return permissions[action] !== false;
-    }
-    return false;
-  }
-
-  return false;
+  return canUserPerform(actor.role, actor.permissions || {}, action);
 }

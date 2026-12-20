@@ -1,11 +1,15 @@
 import { createAdminClient } from './supabase/admin';
 import { sendTransactionalEmail } from './mailer';
+import { escapeHtml } from './email-templates';
 
 const SECURITY_ALERT_EMAIL =
-  process.env.SECURITY_ALERT_EMAIL || 'policesecondaryschool01@gmail.com';
+  process.env.SECURITY_ALERT_EMAIL || 'secretariat@expols.com.ng';
 
 const emailThrottle = new Map();
+const dbAlertThrottle = new Map();
 const EMAIL_THROTTLE_MS = 5 * 60 * 1000;
+const DB_ALERT_THROTTLE_MS = 60 * 1000;
+const MAX_THROTTLE_ENTRIES = 500;
 
 function isLoopbackIp(ip) {
   const clean = String(ip || '').trim().toLowerCase();
@@ -17,13 +21,18 @@ function isLoopbackIp(ip) {
   );
 }
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+function pruneMap(map, ttlMs) {
+  const now = Date.now();
+  if (map.size > MAX_THROTTLE_ENTRIES) {
+    for (const [k, ts] of map.entries()) {
+      if (now - ts >= ttlMs) map.delete(k);
+    }
+    // Hard cap: evict oldest entries if still over limit
+    while (map.size > MAX_THROTTLE_ENTRIES) {
+      const oldestKey = map.keys().next().value;
+      map.delete(oldestKey);
+    }
+  }
 }
 
 /**
@@ -39,11 +48,23 @@ export async function reportSecurityEvent({
   details = {},
 }) {
   try {
-    // Ignore local Playwright / localhost loopback test probes so automated test runs
-    // do not spam production Super Admin notifications or security alert emails.
-    if (isLoopbackIp(ip) && /probe|rate_limit/i.test(String(event || ''))) {
+    // Ignore local Playwright / localhost loopback test probes ONLY outside production
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      isLoopbackIp(ip) &&
+      /probe|rate_limit/i.test(String(event || ''))
+    ) {
       return;
     }
+
+    // Throttle DB audit_logs + Super Admin notification writes per (event, ip) to prevent unauthenticated DB flooding
+    const dbKey = `${event}:${ip}`;
+    const lastDbAlert = dbAlertThrottle.get(dbKey) || 0;
+    if (Date.now() - lastDbAlert < DB_ALERT_THROTTLE_MS) {
+      return;
+    }
+    pruneMap(dbAlertThrottle, DB_ALERT_THROTTLE_MS);
+    dbAlertThrottle.set(dbKey, Date.now());
 
     const admin = createAdminClient();
     const timestamp = new Date().toISOString();
@@ -80,17 +101,20 @@ export async function reportSecurityEvent({
       );
     }
 
-    // 3. Send email alert to policesecondaryschool01@gmail.com (for warning/critical, throttled)
+    // 3. Send email alert to configured SECURITY_ALERT_EMAIL (for warning/critical, throttled)
     if (severity !== 'info') {
       const throttleKey = `${event}:${ip}`;
       const lastSent = emailThrottle.get(throttleKey) || 0;
       if (Date.now() - lastSent < EMAIL_THROTTLE_MS) {
         return;
       }
+      pruneMap(emailThrottle, EMAIL_THROTTLE_MS);
       emailThrottle.set(throttleKey, Date.now());
 
-      const safeEvent = escapeHtml(event.replace(/_/g, ' '));
-      const safeSeverity = escapeHtml(severity.toUpperCase());
+      const plainEvent = String(event || '').replace(/_/g, ' ');
+      const plainSeverity = String(severity || 'warning').toUpperCase();
+      const safeEvent = escapeHtml(plainEvent);
+      const safeSeverity = escapeHtml(plainSeverity);
       const safePath = escapeHtml(path || 'N/A');
       const safeIp = escapeHtml(ip);
       const safeDetails = escapeHtml(JSON.stringify(details, null, 2));
@@ -115,7 +139,7 @@ export async function reportSecurityEvent({
       `;
       await sendTransactionalEmail({
         to: SECURITY_ALERT_EMAIL,
-        subject: `[PSSMx Security ${safeSeverity}] ${safeEvent}`,
+        subject: `[PSSMx Security ${plainSeverity}] ${plainEvent}`,
         html,
       });
     }

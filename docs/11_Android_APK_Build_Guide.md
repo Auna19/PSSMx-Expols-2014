@@ -9,7 +9,9 @@ This guide explains how the **PSSMx Expols** Android app (`ng.com.expols.app`) i
 - **Package ID:** `ng.com.expols.app`
 - **Hosted Origin:** `https://expols.com.ng`
 - **Wrapper Type:** Android Trusted Web Activity (TWA) with WebView fallback
-- **Digital Asset Links:** Served at `https://expols.com.ng/.well-known/assetlinks.json` (removes the Chrome address bar for a 100% native full-screen experience)
+- **Digital Asset Links:** Served at `https://expols.com.ng/.well-known/assetlinks.json` (UTF-8 without BOM; removes the Chrome address bar for a 100% native full-screen experience)
+- **Adaptive Icons:** Uses dedicated safe-zone padded maskable icons (`public/icons/icon-512x512-maskable.png` and `public/icons/icon-192x192-maskable.png`) so Android squircle/circle launchers never clip the crest
+- **Privacy Policy:** Hosted publicly at `https://expols.com.ng/privacy` for APKPure & Google Play compliance
 - **Push Notifications:** Enabled via TWA Notification Delegation (`enableNotifications: true`), powered by the existing `/sw.js` + VAPID Web Push pipeline
 - **Over-the-Air (OTA) Updates:** Every Vercel deployment to `https://expols.com.ng` updates all alumni's installed Android apps automatically—no need to redistribute a new APK for web UI/API updates!
 
@@ -78,7 +80,20 @@ A manual workflow is configured at `.github/workflows/build-android-apk.yml`. To
 
 ---
 
-## 7. Publishing to Google Play Console (Optional Future Step)
+## 7. Publishing to APKPure Developer Console
+1. Sign in to the **APKPure Developer Console** and create an application listing for `ng.com.expols.app`.
+2. **Store Listing Assets:**
+   - **App Icon (`512×512`):** `public/icons/icon-512x512.png`
+   - **Feature Graphic (`1024×500`):** `android/feature-graphic-1024x500.png`
+   - **Privacy Policy URL:** `https://expols.com.ng/privacy`
+   - **Support Email:** `secretariat@expols.com.ng`
+   - **Content Rating:** `Everyone`
+3. **Upload Binary:** Upload `android/pssmx-expols-release.apk` (verify signature first via `apksigner verify` — automated in `.github/workflows/build-android-apk.yml`).
+4. **Release Notes:** Include concise changelog bullets covering member directory, monthly dues tracker, community channels/DMs/voice notes, and offline banner support.
+
+---
+
+## 8. Publishing to Google Play Console (Optional Future Step)
 
 1. Upload `android/pssmx-expols-release.aab` in **Google Play Console**.
 2. Because Google Play App Signing re-signs the final APK with Google's Play signing key, copy the **App signing key certificate SHA-256 fingerprint** from **Play Console → Setup → App signing** and append it to `sha256_cert_fingerprints` inside `public/.well-known/assetlinks.json`, then push to `main` so `https://expols.com.ng/.well-known/assetlinks.json` includes both fingerprints.

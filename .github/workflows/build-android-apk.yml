@@ -12,6 +12,9 @@ on:
         required: false
         default: '1'
 
+permissions:
+  contents: read
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -19,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Set up JDK 17
@@ -34,6 +37,20 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Validate workflow inputs
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          if ! echo "$VERSION_NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "ERROR: version_name must match semver X.Y.Z"
+            exit 1
+          fi
+          if ! echo "$VERSION_CODE" | grep -Eq '^[0-9]+$'; then
+            echo "ERROR: version_code must be a positive integer"
+            exit 1
+          fi
+
       - name: Decode Android release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -43,7 +60,9 @@ jobs:
             exit 1
           fi
           mkdir -p android
+          umask 077
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/pssmx-expols-release.keystore
+          chmod 600 android/pssmx-expols-release.keystore
 
       - name: Build signed Android APK and AAB
         env:
@@ -52,8 +71,21 @@ jobs:
           ANDROID_VERSION_NAME: ${{ inputs.version_name }}
           ANDROID_VERSION_CODE: ${{ inputs.version_code }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD secrets must be configured."
+            exit 1
+          fi
           mkdir -p "$ANDROID_HOME/tools"
           node scripts/build-android-apk.mjs
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner binary not found in ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs android/pssmx-expols-release.apk
 
       - name: Upload signed APK and AAB artifacts
         uses: actions/upload-artifact@v4
@@ -63,3 +95,7 @@ jobs:
             android/pssmx-expols-release.apk
             android/pssmx-expols-release.aab
           retention-days: 30
+
+      - name: Shred decoded release keystore
+        if: always()
+        run: rm -f android/pssmx-expols-release.keystore android/keystore-credentials.txt

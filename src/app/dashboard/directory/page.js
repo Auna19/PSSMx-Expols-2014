@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Briefcase, Mail, MapPin, MessageCircle, Phone, Search, User, X } from 'lucide-react';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import { NIGERIAN_STATES } from '@/lib/constants';
 import { shouldShowDirectoryField } from '@/lib/preferences';
@@ -25,15 +25,15 @@ export default function AlumniDirectoryPage() {
     }
 
     const load = async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('account_status', 'active')
-        .eq('is_deleted', false)
-        .order('first_name', { ascending: true });
-      setMembers(data || []);
-      setLoading(false);
+      try {
+        const res = await fetch('/api/directory', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          setMembers(json.members || []);
+        }
+      } finally {
+        setLoading(false);
+      }
     };
 
     load();

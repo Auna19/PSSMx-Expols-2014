@@ -43,7 +43,10 @@ export default function MemberOverviewPage() {
           .select('id')
           .eq('member_id', profile.id)
           .eq('status', 'pending'),
-        supabase.rpc('get_financial_summary'),
+        fetch('/api/financial-summary', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : { summary: null }))
+          .then((d) => ({ data: d.summary || null }))
+          .catch(() => ({ data: null })),
         supabase
           .from('announcements')
           .select('*')

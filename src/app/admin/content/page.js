@@ -41,24 +41,28 @@ export default function AdminContentPage() {
     e.preventDefault();
     setSaving(true);
     setSaved(false);
-    const supabase = createClient();
 
-    for (const key of ['general', 'hero', 'about', 'contact', 'footer']) {
-      await supabase.from('site_settings').upsert(
-        {
-          key,
-          value: content[key],
-          updated_by: profile?.id || null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
+    try {
+      for (const key of ['general', 'hero', 'about', 'contact', 'footer']) {
+        const res = await fetch('/api/admin/content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value: content[key] }),
+        });
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          throw new Error(json.error || `Failed to save ${key} settings.`);
+        }
+      }
+
+      setSaved(true);
+      toast.success('Website content & settings saved.');
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      toast.error(err.message || 'Could not save website settings.');
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
-    setSaved(true);
-    toast.success('Website content & settings saved.');
-    setTimeout(() => setSaved(false), 3000);
   };
 
   return (
@@ -182,7 +186,7 @@ export default function AdminContentPage() {
                 type="email"
                 value={content.contact.email}
                 onChange={(e) => updateSection('contact', 'email', e.target.value)}
-                placeholder="secretariat@pssmxexpols2014.org"
+                placeholder="secretariat@expols.com.ng"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
               />
             </div>

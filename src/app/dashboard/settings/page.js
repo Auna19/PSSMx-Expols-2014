@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY_SETTINGS);
   const [notifs, setNotifs] = useState(DEFAULT_NOTIFICATION_PREFERENCES);
   const [savingPrefs, setSavingPrefs] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [msg, setMsg] = useState('');
@@ -95,8 +96,12 @@ export default function SettingsPage() {
     e.preventDefault();
     setErr('');
     setMsg('');
+    if (!currentPassword) {
+      setErr('Please enter your current password.');
+      return;
+    }
     if (newPassword.length < 8) {
-      setErr('Password must be at least 8 characters.');
+      setErr('New password must be at least 8 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -104,13 +109,25 @@ export default function SettingsPage() {
       return;
     }
     const supabase = createClient();
+    if (profile?.email) {
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: profile.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        setErr('Current password is incorrect.');
+        return;
+      }
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
       setErr(error.message);
     } else {
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setMsg('Password updated successfully.');
+      setMsg('Password updated successfully. Other active sessions have been signed out.');
       toast.success('Password updated successfully.');
     }
   };
@@ -227,6 +244,18 @@ export default function SettingsPage() {
           <h2 className="text-base font-bold text-navy-900">Change Password</h2>
         </div>
         <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label htmlFor="settings-current-password" className="mb-1 block text-xs font-semibold text-slate-700">
+              Current Password
+            </label>
+            <PasswordInput
+              id="settings-current-password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter your current password"
+            />
+          </div>
           <div>
             <label htmlFor="settings-new-password" className="mb-1 block text-xs font-semibold text-slate-700">
               New Password

@@ -140,14 +140,37 @@ export default function DashboardShell({ children }) {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   };
 
+  const safeInternalPath = (rawLink) => {
+    const s = String(rawLink || '').trim();
+    return /^\/(?!\/|\\)/.test(s) ? s : '/dashboard';
+  };
+
   const handleLogout = async () => {
-    if (isSupabaseConfigured()) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+    try {
+      // Revoke Web Push subscription BEFORE signing out so logged-out/shared devices stop receiving private DM previews
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (sub?.endpoint) {
+          await fetch('/api/push/subscribe', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+          }).catch(() => {});
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+      if (isSupabaseConfigured()) {
+        const supabase = createClient();
+        await supabase.auth.signOut();
+      }
+    } finally {
+      setNotifications([]);
+      setLogoutConfirmOpen(false);
+      toast.info('You have been logged out.');
+      // Full navigation clears Next.js in-memory client Router/RSC cache
+      window.location.assign('/login');
     }
-    setLogoutConfirmOpen(false);
-    toast.info('You have been logged out.');
-    router.push('/login');
   };
 
   const navContent = (
@@ -343,7 +366,7 @@ export default function DashboardShell({ children }) {
                         notifications.map((n) => (
                           <Link
                             key={n.id}
-                            href={n.link || '/dashboard'}
+                            href={safeInternalPath(n.link)}
                             onClick={() => setNotifOpen(false)}
                             className={`block rounded-xl p-2.5 text-xs transition-colors ${
                               n.is_read ? 'bg-white hover:bg-slate-50' : 'bg-gold-100/60 hover:bg-gold-100'

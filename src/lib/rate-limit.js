@@ -1,9 +1,19 @@
 const buckets = new Map();
 
 export function getClientIp(request) {
+  const vercelFwd = request?.headers?.get?.('x-vercel-forwarded-for');
+  // On Vercel, trust ONLY Vercel's platform-injected client IP header
+  if (process.env.VERCEL === '1') {
+    return vercelFwd ? vercelFwd.split(',')[0].trim() : 'unknown';
+  }
+  if (vercelFwd) return vercelFwd.split(',')[0].trim();
+  const cfIp = request?.headers?.get?.('cf-connecting-ip');
+  if (cfIp) return cfIp.trim();
+  const realIp = request?.headers?.get?.('x-real-ip');
+  if (realIp) return realIp.trim();
   const fwd = request?.headers?.get?.('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim();
-  return request?.headers?.get?.('x-real-ip') || 'unknown';
+  return 'unknown';
 }
 
 /**

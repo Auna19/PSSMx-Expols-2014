@@ -41,11 +41,30 @@ export async function POST(request) {
       invite_token,
     } = body;
 
-    if (!first_name || !last_name || !email || !password) {
+    if (
+      typeof first_name !== 'string' ||
+      typeof last_name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !first_name.trim() ||
+      !last_name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return NextResponse.json({ error: 'Missing required registration fields.' }, { status: 400 });
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+    if (password.length < 8 || password.length > 128) {
+      return NextResponse.json(
+        { error: 'Password must be between 8 and 128 characters.' },
+        { status: 400 }
+      );
+    }
+
     const admin = createAdminClient();
 
     // Check if an active profile already exists for this email
@@ -65,6 +84,7 @@ export async function POST(request) {
 
     let validInvite = null;
     if (invite_token) {
+      const nowIso = new Date().toISOString();
       const { data: invite } = await admin
         .from('member_invitations')
         .select('id, email, status, expires_at')
@@ -83,8 +103,45 @@ export async function POST(request) {
           { status: 400 }
         );
       }
+
+      // Atomically claim the single-use invitation BEFORE creating the account (eliminates TOCTOU race)
+      const { data: claimed } = await admin
+        .from('member_invitations')
+        .update({ status: 'accepted', accepted_at: nowIso })
+        .eq('id', invite.id)
+        .eq('status', 'pending')
+        .gt('expires_at', nowIso)
+        .select('id')
+        .maybeSingle();
+
+      if (!claimed) {
+        return NextResponse.json(
+          { error: 'This invitation link has already been used or revoked.' },
+          { status: 409 }
+        );
+      }
       validInvite = invite;
     }
+
+    const releaseClaimedInvite = async () => {
+      if (validInvite) {
+        await admin
+          .from('member_invitations')
+          .update({ status: 'pending', accepted_at: null, accepted_profile_id: null })
+          .eq('id', validInvite.id);
+      }
+    };
+
+    // Check registration mode before creating auth account so pending users are banned until approved
+    const { data: setting } = await admin
+      .from('site_settings')
+      .select('value')
+      .in('key', ['registration_mode', 'general']);
+
+    const regModeRow = (setting || []).find((r) => r.key === 'registration_mode');
+    const generalRow = (setting || []).find((r) => r.key === 'general');
+    const requiresApproval =
+      (regModeRow?.value?.mode || generalRow?.value?.registration_mode) === 'approval_required';
 
     // Create auth user via Admin API (or finalize an unprofiled invite shell created by inviteUserByEmail)
     let userId = null;
@@ -92,6 +149,7 @@ export async function POST(request) {
       email: cleanEmail,
       password,
       email_confirm: true,
+      ...(requiresApproval ? { ban_duration: '876000h' } : {}),
       user_metadata: {
         first_name: first_name.trim(),
         last_name: last_name.trim(),
@@ -129,25 +187,18 @@ export async function POST(request) {
         }
       }
       if (!userId) {
+        await releaseClaimedInvite();
         return NextResponse.json(
           { error: 'An account with this email already exists. Please sign in or reset your password.' },
           { status: 409 }
         );
       }
     } else if (!created?.user) {
+      await releaseClaimedInvite();
       return NextResponse.json({ error: 'Could not create user account.' }, { status: 400 });
     } else {
       userId = created.user.id;
     }
-
-    // Check registration mode from site_settings
-    const { data: setting } = await admin
-      .from('site_settings')
-      .select('value')
-      .eq('key', 'general')
-      .maybeSingle();
-
-    const requiresApproval = setting?.value?.registration_mode === 'approval_required';
 
     const { data: profile, error: profErr } = await admin
       .from('profiles')
@@ -176,7 +227,9 @@ export async function POST(request) {
 
     if (profErr) {
       await admin.auth.admin.deleteUser(userId);
-      return NextResponse.json({ error: profErr.message }, { status: 400 });
+      await releaseClaimedInvite();
+      console.error('[api/auth/signup] Profile insert error:', profErr.message);
+      return NextResponse.json({ error: 'Could not complete registration.' }, { status: 400 });
     }
 
     await admin.from('user_roles').upsert(
@@ -187,11 +240,7 @@ export async function POST(request) {
     if (validInvite) {
       await admin
         .from('member_invitations')
-        .update({
-          status: 'accepted',
-          accepted_at: new Date().toISOString(),
-          accepted_profile_id: profile.id,
-        })
+        .update({ accepted_profile_id: profile.id })
         .eq('id', validInvite.id);
     }
 
@@ -214,6 +263,7 @@ export async function POST(request) {
       requires_approval: requiresApproval,
     });
   } catch (err) {
-    return NextResponse.json({ error: err.message || 'Registration failed.' }, { status: 500 });
+    console.error('[api/auth/signup] Exception:', err?.message);
+    return NextResponse.json({ error: 'Registration failed.' }, { status: 500 });
   }
 }

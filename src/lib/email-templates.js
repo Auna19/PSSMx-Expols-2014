@@ -1,10 +1,20 @@
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function wrapEmailLayout({ heading, bodyHtml }) {
+  const safeHeading = escapeHtml(heading);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${heading}</title>
+  <title>${safeHeading}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#F8FAFC;">
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;color:#0F172A;">
@@ -16,7 +26,7 @@ function wrapEmailLayout({ heading, bodyHtml }) {
               <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#E5B249;">
                 PSSMx Expols &bull; PSS Minna 2014 Set
               </p>
-              <h1 style="margin:6px 0 0;font-size:20px;font-weight:bold;color:#FFFFFF;">${heading}</h1>
+              <h1 style="margin:6px 0 0;font-size:20px;font-weight:bold;color:#FFFFFF;">${safeHeading}</h1>
             </td>
           </tr>
           <tr>
@@ -39,12 +49,13 @@ function wrapEmailLayout({ heading, bodyHtml }) {
 }
 
 export function welcomeMemberEmail({ firstName }) {
+  const safeName = escapeHtml(firstName || 'Expol');
   return {
     subject: 'Welcome to PSSMx Expols (PSS Minna 2014 Set)',
     html: wrapEmailLayout({
       heading: 'Welcome to the Alumni Portal',
       bodyHtml: `
-        <p>Hello <strong>${firstName || 'Expol'}</strong>,</p>
+        <p>Hello <strong>${safeName}</strong>,</p>
         <p>Your PSSMx Expols alumni account is now active. You can now view your monthly dues tracker, check the transparent association ledger, connect in the Alumni Directory, and join the community chat.</p>
       `,
     }),
@@ -52,13 +63,15 @@ export function welcomeMemberEmail({ firstName }) {
 }
 
 export function paymentApprovedEmail({ firstName, amount, monthsLabel }) {
+  const safeName = escapeHtml(firstName || 'Expol');
+  const safeMonths = escapeHtml(monthsLabel || '');
   return {
     subject: 'Contribution Approved — PSSMx Expols',
     html: wrapEmailLayout({
       heading: 'Payment Approved',
       bodyHtml: `
-        <p>Hello <strong>${firstName || 'Expol'}</strong>,</p>
-        <p>Your contribution of <strong>₦${Number(amount || 0).toLocaleString('en-NG')}</strong> covering <strong>${monthsLabel}</strong> has been verified and approved.</p>
+        <p>Hello <strong>${safeName}</strong>,</p>
+        <p>Your contribution of <strong>₦${Number(amount || 0).toLocaleString('en-NG')}</strong> covering <strong>${safeMonths}</strong> has been verified and approved.</p>
         <p>Your monthly contribution tracker and the association's financial ledger have been updated accordingly.</p>
       `,
     }),
@@ -66,6 +79,8 @@ export function paymentApprovedEmail({ firstName, amount, monthsLabel }) {
 }
 
 export function paymentRejectedEmail({ firstName, amount, reason, requiresResubmission }) {
+  const safeName = escapeHtml(firstName || 'Expol');
+  const safeReason = escapeHtml(reason || 'No reason provided.');
   return {
     subject: requiresResubmission
       ? 'Action Required: Resubmit Payment Evidence — PSSMx Expols'
@@ -73,9 +88,9 @@ export function paymentRejectedEmail({ firstName, amount, reason, requiresResubm
     html: wrapEmailLayout({
       heading: requiresResubmission ? 'Resubmission Requested' : 'Payment Rejected',
       bodyHtml: `
-        <p>Hello <strong>${firstName || 'Expol'}</strong>,</p>
+        <p>Hello <strong>${safeName}</strong>,</p>
         <p>Your payment submission of <strong>₦${Number(amount || 0).toLocaleString('en-NG')}</strong> could not be approved.</p>
-        <p><strong>Reason:</strong> ${reason || 'No reason provided.'}</p>
+        <p><strong>Reason:</strong> ${safeReason}</p>
         <p>Please sign in to your Member Dashboard to review and submit updated evidence if needed.</p>
       `,
     }),
@@ -83,27 +98,25 @@ export function paymentRejectedEmail({ firstName, amount, reason, requiresResubm
 }
 
 export function announcementEmail({ title, content, priority = 'normal' }) {
+  const safeContent = escapeHtml(content || '');
   return {
-    subject: `[PSSMx Expols] ${priority === 'urgent' ? 'URGENT: ' : ''}${title}`,
+    subject: `[PSSMx Expols] ${priority === 'urgent' ? 'URGENT: ' : ''}${String(title || '')}`,
     html: wrapEmailLayout({
-      heading: title,
-      bodyHtml: `<p style="white-space:pre-line;">${content}</p>`,
+      heading: title || 'Alumni Announcement',
+      bodyHtml: `<p style="white-space:pre-line;">${safeContent}</p>`,
     }),
   };
 }
 
-
 export function invitationEmail({ firstName, inviteUrl, personalMessage, expiresAt }) {
-  const greeting = firstName ? `Dear ${firstName},` : 'Dear Classmate,';
-  const expiryText = expiresAt
-    ? new Date(expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'in 7 days';
-  const safeMessage = personalMessage
-    ? String(personalMessage)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-    : '';
+  const greeting = firstName ? `Dear ${escapeHtml(firstName)},` : 'Dear Classmate,';
+  const expiryText = escapeHtml(
+    expiresAt
+      ? new Date(expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
+      : 'in 7 days'
+  );
+  const safeMessage = personalMessage ? escapeHtml(personalMessage) : '';
+  const safeUrl = escapeHtml(inviteUrl || '');
   const bodyHtml = `
     <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
     <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#475569;">
@@ -121,7 +134,7 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
     <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:24px auto;">
       <tr>
         <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;border-radius:8px;">
-          <a href="${inviteUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
+          <a href="${safeUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
             Accept Invitation &amp; Register
           </a>
         </td>
@@ -131,7 +144,7 @@ export function invitationEmail({ firstName, inviteUrl, personalMessage, expires
       If the button above does not work, copy and paste this link into your browser:
     </p>
     <p style="margin:0;font-size:12px;line-height:18px;word-break:break-all;color:#1E4278;">
-      ${inviteUrl}
+      ${safeUrl}
     </p>
   `;
   return wrapEmailLayout({
@@ -165,7 +178,8 @@ export function invitationEmailText({ firstName, inviteUrl, personalMessage, exp
 }
 
 export function accountSetupEmail({ firstName, setupUrl }) {
-  const greeting = firstName ? `Dear ${firstName},` : 'Dear Member,';
+  const greeting = firstName ? `Dear ${escapeHtml(firstName)},` : 'Dear Member,';
+  const safeUrl = escapeHtml(setupUrl || '');
   const bodyHtml = `
     <p style="margin:0 0 14px 0;font-size:15px;color:#0F2342;">${greeting}</p>
     <p style="margin:0 0 14px 0;font-size:14px;line-height:22px;color:#475569;">
@@ -177,7 +191,7 @@ export function accountSetupEmail({ firstName, setupUrl }) {
     <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:24px auto;">
       <tr>
         <td align="center" bgcolor="#0F2342" style="background-color:#0F2342;border-radius:8px;">
-          <a href="${setupUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
+          <a href="${safeUrl}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
             Set Your Password
           </a>
         </td>
@@ -187,7 +201,7 @@ export function accountSetupEmail({ firstName, setupUrl }) {
       If the button above does not work, copy and paste this link into your browser:
     </p>
     <p style="margin:0;font-size:12px;line-height:18px;word-break:break-all;color:#1E4278;">
-      ${setupUrl}
+      ${safeUrl}
     </p>
   `;
   return wrapEmailLayout({

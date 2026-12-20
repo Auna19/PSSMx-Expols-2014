@@ -68,7 +68,10 @@ export default function MemberFinancialsPage() {
 
     const supabase = createClient();
     const [sumRes, txRes, expRes] = await Promise.all([
-      supabase.rpc('get_financial_summary'),
+      fetch('/api/financial-summary', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { summary: null }))
+        .then((d) => ({ data: d.summary || null }))
+        .catch(() => ({ data: null })),
       supabase
         .from('financial_transactions')
         .select('id, transaction_type, category, title, description, amount, transaction_date, source, included_in_opening_balance')

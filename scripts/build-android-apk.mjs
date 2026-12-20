@@ -102,7 +102,7 @@ function loadOrGenerateCredentials() {
   }
 
   const keystorePassword = crypto.randomBytes(18).toString('base64url');
-  const keyPassword = keystorePassword;
+  const keyPassword = crypto.randomBytes(18).toString('base64url');
   fs.mkdirSync(ANDROID_DIR, { recursive: true });
   fs.writeFileSync(
     CREDENTIALS_PATH,
@@ -114,7 +114,7 @@ function loadOrGenerateCredentials() {
       `KEY_PASSWORD=${keyPassword}`,
       '',
     ].join('\n'),
-    'utf8'
+    { encoding: 'utf8', mode: 0o600 }
   );
   return { keystorePassword, keyPassword, source: 'generated' };
 }
@@ -254,14 +254,14 @@ async function main() {
     shortcuts: [],
     generatorApp: 'bubblewrap-cli',
     webManifestUrl: APP_CONFIG.webManifestUrl,
-    fallbackType: 'webview',
+    fallbackType: 'customtabs',
     features: {},
     alphaDependencies: { enabled: false },
     enableSiteSettingsShortcut: true,
     isChromeOSOnly: false,
     isMetaQuest: false,
     fullScopeUrl: APP_CONFIG.fullScopeUrl,
-    minSdkVersion: 21,
+    minSdkVersion: 23,
     orientation: 'portrait-primary',
     fingerprints: [{ name: 'release', value: sha256 }],
     additionalTrustedOrigins: ['https://www.expols.com.ng'],
@@ -345,6 +345,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Android build failed:', err);
+  console.error('Android build failed:', err?.message || 'Unexpected error');
   process.exit(1);
 });

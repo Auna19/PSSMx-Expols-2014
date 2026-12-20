@@ -15,15 +15,15 @@ export async function compressImageIfNeeded(file, targetMaxKB = 285) {
     return file;
   }
 
+  let imgUrl = '';
   try {
-    const imgUrl = URL.createObjectURL(file);
+    imgUrl = URL.createObjectURL(file);
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
       el.onerror = reject;
       el.src = imgUrl;
     });
-    URL.revokeObjectURL(imgUrl);
 
     const naturalW = img.naturalWidth || img.width;
     const naturalH = img.naturalHeight || img.height;
@@ -47,7 +47,9 @@ export async function compressImageIfNeeded(file, targetMaxKB = 285) {
 
       canvas.width = width;
       canvas.height = height;
-      ctx.clearRect(0, 0, width, height);
+      // Fill white so transparent PNGs never render with a black JPEG background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
 
       for (const q of qualities) {
@@ -76,5 +78,7 @@ export async function compressImageIfNeeded(file, targetMaxKB = 285) {
     });
   } catch {
     return file;
+  } finally {
+    if (imgUrl) URL.revokeObjectURL(imgUrl);
   }
 }

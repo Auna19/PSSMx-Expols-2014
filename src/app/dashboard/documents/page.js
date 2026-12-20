@@ -26,12 +26,15 @@ export default function DocumentsPage() {
 
   const loadDocs = async () => {
     if (!isSupabaseConfigured()) return;
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('documents')
-      .select('*, uploader:profiles!uploaded_by(first_name, last_name)')
-      .order('created_at', { ascending: false });
-    setDocs(data || []);
+    try {
+      const res = await fetch('/api/documents', { cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok) {
+        setDocs(json.documents || []);
+      }
+    } catch {
+      setDocs([]);
+    }
   };
 
   useEffect(() => {
@@ -44,35 +47,47 @@ export default function DocumentsPage() {
     setUploading(true);
 
     const supabase = createClient();
-    const path = `${profile.id}/${Date.now()}-${file.name}`;
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${profile.id}/${Date.now()}-${safeName}`;
     const { error: upErr } = await supabase.storage.from('documents').upload(path, file);
 
-    if (!upErr) {
-      await supabase.from('documents').insert({
-        title: title.trim(),
-        category,
-        description: description.trim() || null,
-        file_url: path,
-        file_name: file.name,
-        file_size: file.size,
-        uploaded_by: profile.id,
-      });
-      await loadDocs();
-      toast.success('Document shared successfully.');
-      setModalOpen(false);
-      setTitle('');
-      setDescription('');
-      setFile(null);
+    if (upErr) {
+      toast.error(upErr.message || 'Failed to upload document.');
+      setUploading(false);
+      return;
     }
+
+    const { error: insErr } = await supabase.from('documents').insert({
+      title: title.trim(),
+      category,
+      description: description.trim() || null,
+      file_url: path,
+      file_name: file.name,
+      file_size: file.size,
+      uploaded_by: profile.id,
+    });
+    if (insErr) {
+      toast.error(insErr.message || 'Document uploaded but metadata save failed.');
+      setUploading(false);
+      return;
+    }
+    await loadDocs();
+    toast.success('Document shared successfully.');
+    setModalOpen(false);
+    setTitle('');
+    setDescription('');
+    setFile(null);
     setUploading(false);
   };
 
   const handleDownload = async (doc) => {
     const supabase = createClient();
-    const { data } = await supabase.storage.from('documents').createSignedUrl(doc.file_url, 60);
+    const { data } = await supabase.storage
+      .from('documents')
+      .createSignedUrl(doc.file_url, 60, { download: doc.file_name || true });
     if (data?.signedUrl) {
       toast.info(`Opening ${doc.file_name} for download...`);
-      window.open(data.signedUrl, '_blank');
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
     } else {
       toast.error('Could not generate download link.');
     }
@@ -81,7 +96,14 @@ export default function DocumentsPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     const supabase = createClient();
-    await supabase.from('documents').delete().eq('id', deleteTarget.id);
+    const { error: delErr } = await supabase.from('documents').delete().eq('id', deleteTarget.id);
+    if (delErr) {
+      toast.error(delErr.message || 'Could not delete document.');
+      return;
+    }
+    if (deleteTarget.file_url) {
+      await supabase.storage.from('documents').remove([deleteTarget.file_url]);
+    }
     setDeleteTarget(null);
     toast.info('Document removed.');
     await loadDocs();
@@ -232,11 +254,12 @@ export default function DocumentsPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                 />
               </div>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-4 text-xs font-semibold text-navy-900">
-                <Upload className="h-4 w-4" />
-                <span>{file ? file.name : 'Select PDF or Document'}</span>
+              <label className="flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 p-4 text-xs font-semibold text-navy-900">
+                <Upload className="h-4 w-4 shrink-0" />
+                <span className="truncate">{file ? file.name : 'Select PDF, Office Doc, or Image (max 5 MB)'}</span>
                 <input
                   type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,image/*"
                   required
                   onChange={async (e) => {
                     const raw = e.target.files?.[0];
@@ -244,9 +267,31 @@ export default function DocumentsPage() {
                       setFile(null);
                       return;
                     }
+                    const ext = String(raw.name.split('.').pop() || '').toLowerCase();
+                    const mime = String(raw.type || '').toLowerCase();
+                    const allowedExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
+                    if (mime === 'image/svg+xml' || mime === 'text/html' || !allowedExts.includes(ext)) {
+                      toast.error('Unsupported file type. Upload a PDF, Office document, TXT, or JPG/PNG/WebP image.');
+                      e.target.value = '';
+                      setFile(null);
+                      return;
+                    }
                     const processed = raw.type?.startsWith('image/')
                       ? await compressImageIfNeeded(raw, 285)
                       : raw;
+                    const maxBytes = processed.type?.startsWith('image/')
+                      ? 300 * 1024
+                      : 5 * 1024 * 1024;
+                    if (processed.size > maxBytes) {
+                      toast.error(
+                        processed.type?.startsWith('image/')
+                          ? 'Image must be 300 KB or smaller after compression.'
+                          : 'Document must be 5 MB or smaller.'
+                      );
+                      e.target.value = '';
+                      setFile(null);
+                      return;
+                    }
                     setFile(processed);
                   }}
                   className="hidden"

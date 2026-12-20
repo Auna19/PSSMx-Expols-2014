@@ -41,8 +41,25 @@ export function canUserPerform(role, permissions = {}, action) {
   return false;
 }
 
+const BLOCKED_UPLOAD_MIMES = new Set([
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'application/javascript',
+  'text/javascript',
+]);
+const BLOCKED_UPLOAD_EXTS = new Set(['svg', 'html', 'htm', 'xhtml', 'js', 'mjs', 'cjs', 'exe', 'bat', 'cmd', 'sh', 'php']);
+
 export function validateUploadFile(file, label = 'File') {
   if (!file) return { valid: false, error: `Please select a ${label.toLowerCase()}.` };
+  const mime = String(file.type || '').toLowerCase();
+  const ext = String(file.name || '').split('.').pop()?.toLowerCase() || '';
+  if (BLOCKED_UPLOAD_MIMES.has(mime) || BLOCKED_UPLOAD_EXTS.has(ext)) {
+    return {
+      valid: false,
+      error: `${label} format is not allowed for security reasons. Please upload a JPG, PNG, WebP, or PDF file.`,
+    };
+  }
   if (file.size > MAX_UPLOAD_SIZE_BYTES) {
     const sizeKb = Math.round(file.size / 1024);
     return {
@@ -131,7 +148,7 @@ export const DEFAULT_SITE_CONTENT = {
     ],
   },
   contact: {
-    email: 'secretariat@pssmxexpols2014.org',
+    email: 'secretariat@expols.com.ng',
     phone: '+234 800 000 2014',
     address: 'Police Secondary School, Minna, Niger State, Nigeria',
     bank_name: 'First Bank of Nigeria',

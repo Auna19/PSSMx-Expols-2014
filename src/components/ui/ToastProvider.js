@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 const ToastContext = createContext({
@@ -38,11 +38,14 @@ export function ToastProvider({ children }) {
     [removeToast]
   );
 
-  const api = {
-    success: (message, title = 'Success') => pushToast('success', message, title),
-    error: (message, title = 'Error') => pushToast('error', message, title),
-    info: (message, title = 'Notice') => pushToast('info', message, title),
-  };
+  const api = useMemo(
+    () => ({
+      success: (message, title = 'Success') => pushToast('success', message, title),
+      error: (message, title = 'Error') => pushToast('error', message, title),
+      info: (message, title = 'Notice') => pushToast('info', message, title),
+    }),
+    [pushToast]
+  );
 
   return (
     <ToastContext.Provider value={api}>

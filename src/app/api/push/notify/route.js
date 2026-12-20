@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedActor } from '@/lib/auth-server';
 import { sendPushToUsers } from '@/lib/push-server';
-import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitAsync } from '@/lib/rate-limit';
 import { shouldDeliverNotification } from '@/lib/preferences';
 
 export async function POST(request) {
@@ -12,8 +12,8 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const ip = getClientIp(request);
-    const rl = await checkRateLimitAsync(`push-notify:${actor.profile.id}:${ip}`, { limit: 30, windowMs: 60_000 });
+    // Key rate limit strictly by actor profile ID (never bypassable via IP rotation)
+    const rl = await checkRateLimitAsync(`push-notify:${actor.profile.id}`, { limit: 30, windowMs: 60_000 });
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Rate limit exceeded for notifications.' },
@@ -99,6 +99,24 @@ export async function POST(request) {
         }
       }
 
+      // Verify sender actually posted a message in this group within the last 30s (prevents forged push spam)
+      const recentCutoff = new Date(Date.now() - 30_000).toISOString();
+      const { data: recentMsg } = await admin
+        .from('messages')
+        .select('id')
+        .eq('group_id', group_id)
+        .eq('sender_id', actor.profile.id)
+        .gte('created_at', recentCutoff)
+        .limit(1)
+        .maybeSingle();
+
+      if (!recentMsg) {
+        return NextResponse.json(
+          { error: 'No recent message found for notification dispatch.' },
+          { status: 400 }
+        );
+      }
+
       let recipientIds = [];
       if (group.is_default) {
         const { data: activeMembers } = await admin
@@ -113,11 +131,16 @@ export async function POST(request) {
       } else {
         const { data: members } = await admin
           .from('chat_group_members')
-          .select('member_id, member:profiles!member_id(notification_preferences)')
+          .select('member_id, member:profiles!member_id(account_status, is_deleted, notification_preferences)')
           .eq('group_id', group_id)
           .neq('member_id', actor.profile.id);
         recipientIds = (members || [])
-          .filter((m) => shouldDeliverNotification(m.member?.notification_preferences, 'chat'))
+          .filter(
+            (m) =>
+              m.member?.account_status === 'active' &&
+              !m.member?.is_deleted &&
+              shouldDeliverNotification(m.member?.notification_preferences, 'chat')
+          )
           .map((m) => m.member_id);
       }
 
@@ -148,6 +171,7 @@ export async function POST(request) {
 
     return NextResponse.json({ error: 'Invalid notification kind' }, { status: 400 });
   } catch (err) {
-    return NextResponse.json({ error: err.message || 'Push dispatch failed' }, { status: 500 });
+    console.error('[api/push/notify] Error:', err?.message);
+    return NextResponse.json({ error: 'Push dispatch failed.' }, { status: 500 });
   }
 }

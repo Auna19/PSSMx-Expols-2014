@@ -1,20 +1,34 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedActor } from '@/lib/auth-server';
+import { checkRateLimitAsync } from '@/lib/rate-limit';
+import { sendPushToUsers } from '@/lib/push-server';
+import { shouldDeliverNotification } from '@/lib/preferences';
 
-function extractStoragePath(fileUrl) {
-  if (!fileUrl) return null;
-  if (!fileUrl.startsWith('http')) return fileUrl;
-  const marker = '/chat-attachments/';
-  const idx = fileUrl.indexOf(marker);
-  if (idx === -1) return null;
-  return fileUrl.slice(idx + marker.length).split('?')[0];
+const SAFE_FILENAME_RE = /^[a-zA-Z0-9._-]+$/;
+const MAX_MESSAGE_LENGTH = 4000;
+
+function extractScopedStoragePath(fileUrl, expectedGroupId) {
+  if (!fileUrl || typeof fileUrl !== 'string' || !expectedGroupId) return null;
+  let path = fileUrl.trim();
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    const marker = '/chat-attachments/';
+    const idx = path.indexOf(marker);
+    if (idx === -1) return null;
+    path = path.slice(idx + marker.length).split('?')[0];
+  }
+  path = path.replace(/^\/+/, '');
+  if (!path.startsWith(`${expectedGroupId}/`)) return null;
+  if (path.includes('..') || path.includes('\\')) return null;
+  const remainder = path.slice(expectedGroupId.length + 1);
+  if (!remainder || remainder.includes('/') || !SAFE_FILENAME_RE.test(remainder)) return null;
+  return path;
 }
 
 async function verifyGroupAccess(admin, actor, groupId) {
   const { data: group } = await admin
     .from('chat_groups')
-    .select('id, group_type, is_direct')
+    .select('id, name, group_type, is_default, is_direct')
     .eq('id', groupId)
     .maybeSingle();
 
@@ -48,6 +62,17 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const rl = await checkRateLimitAsync(`chat-get:${actor.profile.id}`, {
+      limit: 120,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please slow down.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const groupId = String(searchParams.get('groupId') || '').trim();
     if (!groupId) {
@@ -72,7 +97,8 @@ export async function GET(request) {
       .limit(150);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      console.error('[api/chat/message] GET error:', error.message);
+      return NextResponse.json({ error: 'Could not load messages.' }, { status: 400 });
     }
 
     const rawMsgs = (data || []).reverse();
@@ -80,7 +106,7 @@ export async function GET(request) {
     for (const m of rawMsgs) {
       if (m.is_deleted) continue;
       for (const att of m.attachments || []) {
-        const p = extractStoragePath(att.file_url);
+        const p = extractScopedStoragePath(att.file_url, groupId);
         if (p) pathsToSign.add(p);
       }
     }
@@ -102,10 +128,11 @@ export async function GET(request) {
       attachments: m.is_deleted
         ? []
         : (m.attachments || []).map((att) => {
-            const p = extractStoragePath(att.file_url);
+            const p = extractScopedStoragePath(att.file_url, groupId);
+            // Never fall back to raw untrusted external URLs
             return {
               ...att,
-              resolved_url: (p && signedMap.get(p)) || att.file_url,
+              resolved_url: (p && signedMap.get(p)) || null,
             };
           }),
     }));
@@ -121,7 +148,8 @@ export async function GET(request) {
 
     return NextResponse.json({ messages });
   } catch (err) {
-    return NextResponse.json({ error: err.message || 'Failed to load messages.' }, { status: 500 });
+    console.error('[api/chat/message] GET exception:', err?.message);
+    return NextResponse.json({ error: 'Failed to load messages.' }, { status: 500 });
   }
 }
 
@@ -130,6 +158,17 @@ export async function POST(request) {
     const actor = await getAuthenticatedActor();
     if (!actor) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rl = await checkRateLimitAsync(`chat-post:${actor.profile.id}`, {
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'You are sending messages too quickly. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
     }
 
     const body = await request.json();
@@ -141,10 +180,43 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Message content or attachment is required.' }, { status: 400 });
     }
 
+    if (cleanContent && cleanContent.length > MAX_MESSAGE_LENGTH) {
+      return NextResponse.json(
+        { error: `Message cannot exceed ${MAX_MESSAGE_LENGTH} characters.` },
+        { status: 400 }
+      );
+    }
+
     const admin = createAdminClient();
     const access = await verifyGroupAccess(admin, actor, groupId);
     if (!access.ok) {
       return NextResponse.json({ error: access.error }, { status: access.status });
+    }
+
+    // Validate attachment storage path belongs strictly to this group (prevents cross-DM IDOR & phishing links)
+    let safeAttachmentPath = null;
+    if (attachment?.file_url) {
+      safeAttachmentPath = extractScopedStoragePath(String(attachment.file_url), groupId);
+      if (!safeAttachmentPath || /^https?:\/\//i.test(String(attachment.file_url).trim())) {
+        return NextResponse.json(
+          { error: 'Invalid attachment path for this channel.' },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Validate reply_to_id belongs to the same group
+    let verifiedReplyId = null;
+    if (reply_to_id) {
+      const { data: parentMsg } = await admin
+        .from('messages')
+        .select('id')
+        .eq('id', String(reply_to_id).trim())
+        .eq('group_id', groupId)
+        .maybeSingle();
+      if (parentMsg?.id) {
+        verifiedReplyId = parentMsg.id;
+      }
     }
 
     const { data: msg, error: msgErr } = await admin
@@ -153,25 +225,23 @@ export async function POST(request) {
         group_id: groupId,
         sender_id: actor.profile.id,
         content: cleanContent,
-        reply_to_id: reply_to_id || null,
+        reply_to_id: verifiedReplyId,
       })
       .select('id')
       .single();
 
     if (msgErr || !msg) {
-      return NextResponse.json(
-        { error: msgErr?.message || 'Could not send message.' },
-        { status: 400 }
-      );
+      console.error('[api/chat/message] POST insert error:', msgErr?.message);
+      return NextResponse.json({ error: 'Could not send message.' }, { status: 400 });
     }
 
-    if (attachment?.file_url) {
+    if (safeAttachmentPath) {
       await admin.from('message_attachments').insert({
         message_id: msg.id,
-        file_url: attachment.file_url,
-        file_name: attachment.file_name || 'attachment',
-        file_type: attachment.file_type || 'application/octet-stream',
-        file_size: attachment.file_size || null,
+        file_url: safeAttachmentPath,
+        file_name: String(attachment.file_name || 'attachment').slice(0, 200),
+        file_type: String(attachment.file_type || 'application/octet-stream').slice(0, 120),
+        file_size: Number.isFinite(Number(attachment.file_size)) ? Number(attachment.file_size) : null,
       });
     }
 
@@ -184,9 +254,70 @@ export async function POST(request) {
       { onConflict: 'group_id,member_id' }
     );
 
+    // Dispatch chat & DM notifications internally (verified against real DB insert)
+    try {
+      const group = access.group;
+      const senderName =
+        `${actor.profile.first_name || ''} ${actor.profile.last_name || ''}`.trim() || 'Member';
+      let recipientIds = [];
+
+      if (group.is_default) {
+        const { data: activeMembers } = await admin
+          .from('profiles')
+          .select('id, notification_preferences')
+          .eq('account_status', 'active')
+          .eq('is_deleted', false)
+          .neq('id', actor.profile.id);
+        recipientIds = (activeMembers || [])
+          .filter((m) => shouldDeliverNotification(m.notification_preferences, 'chat'))
+          .map((m) => m.id);
+      } else {
+        const { data: members } = await admin
+          .from('chat_group_members')
+          .select('member_id, member:profiles!member_id(account_status, is_deleted, notification_preferences)')
+          .eq('group_id', groupId)
+          .neq('member_id', actor.profile.id);
+        recipientIds = (members || [])
+          .filter(
+            (m) =>
+              m.member?.account_status === 'active' &&
+              !m.member?.is_deleted &&
+              shouldDeliverNotification(m.member?.notification_preferences, 'chat')
+          )
+          .map((m) => m.member_id);
+      }
+
+      if (recipientIds.length > 0) {
+        const preview = (cleanContent || 'Sent an attachment').slice(0, 140);
+        if (group.is_direct) {
+          await admin.from('notifications').insert(
+            recipientIds.map((rid) => ({
+              recipient_id: rid,
+              type: 'direct_message',
+              title: `Private Message from ${senderName}`,
+              message: preview,
+              link: `/dashboard/chat?dm=${actor.profile.id}`,
+            }))
+          );
+        }
+
+        await sendPushToUsers({
+          recipientProfileIds: recipientIds,
+          excludeProfileId: actor.profile.id,
+          title: group.is_direct ? `Private Message from ${senderName}` : group.name,
+          body: group.is_direct ? 'New private message' : `${senderName}: ${preview}`,
+          url: group.is_direct ? `/dashboard/chat?dm=${actor.profile.id}` : '/dashboard/chat',
+          tag: `chat-${group.id}`,
+        });
+      }
+    } catch {
+      // Never block message delivery if push dispatch fails
+    }
+
     return NextResponse.json({ id: msg.id });
   } catch (err) {
-    return NextResponse.json({ error: err.message || 'Failed to send message.' }, { status: 500 });
+    console.error('[api/chat/message] POST exception:', err?.message);
+    return NextResponse.json({ error: 'Failed to send message.' }, { status: 500 });
   }
 }
 
@@ -235,15 +366,25 @@ export async function DELETE(request) {
       .select('id, file_url')
       .eq('message_id', id);
 
-    const storagePaths = (attachments || [])
-      .map((a) => extractStoragePath(a.file_url))
+    // Strictly scope storage deletions to this message's own group folder
+    const candidatePaths = (attachments || [])
+      .map((a) => extractScopedStoragePath(a.file_url, msg.group_id))
       .filter(Boolean);
 
-    if (storagePaths.length > 0) {
-      await admin.storage.from('chat-attachments').remove(storagePaths);
-    }
-
     await admin.from('message_attachments').delete().eq('message_id', id);
+
+    if (candidatePaths.length > 0) {
+      // Only remove objects not referenced by any other message_attachments row
+      const { data: stillUsed } = await admin
+        .from('message_attachments')
+        .select('file_url')
+        .in('file_url', candidatePaths);
+      const usedSet = new Set((stillUsed || []).map((r) => r.file_url));
+      const safeToRemove = candidatePaths.filter((p) => !usedSet.has(p));
+      if (safeToRemove.length > 0) {
+        await admin.storage.from('chat-attachments').remove(safeToRemove);
+      }
+    }
 
     const { error: updErr } = await admin
       .from('messages')
@@ -254,11 +395,13 @@ export async function DELETE(request) {
       .eq('id', id);
 
     if (updErr) {
-      return NextResponse.json({ error: updErr.message }, { status: 400 });
+      console.error('[api/chat/message] DELETE update error:', updErr.message);
+      return NextResponse.json({ error: 'Could not delete message.' }, { status: 400 });
     }
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    return NextResponse.json({ error: err.message || 'Failed to delete message.' }, { status: 500 });
+    console.error('[api/chat/message] DELETE exception:', err?.message);
+    return NextResponse.json({ error: 'Failed to delete message.' }, { status: 500 });
   }
 }

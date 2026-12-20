@@ -1,12 +1,38 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
-import { getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/rate-limit';
 import { reportSecurityEvent } from '@/lib/security-alerts';
+
+const ALLOWED_PERMISSION_KEYS = new Set([
+  'set_opening_balance',
+  'add_income',
+  'add_expense',
+  'export_reports',
+  'view_financial_reports',
+  'invite_members',
+  'create_member_account',
+  'suspend_member',
+  'restore_member',
+  'verify_payments',
+]);
+const ALLOWED_ROLES = new Set(['member', 'finance_officer', 'admin', 'super_admin']);
+const MAX_BULK_DELETE = 25;
 
 export async function POST(request) {
   try {
     const ip = getClientIp(request);
+    const rl = await checkRateLimitAsync(`admin-member-action:${ip}`, {
+      limit: 40,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const actor = await getAuthenticatedActor();
     if (!actor) {
       await reportSecurityEvent({
@@ -44,6 +70,12 @@ export async function POST(request) {
           { status: 400 }
         );
       }
+      if (cleanIds.length > MAX_BULK_DELETE) {
+        return NextResponse.json(
+          { error: `Bulk delete is limited to ${MAX_BULK_DELETE} accounts per request.` },
+          { status: 400 }
+        );
+      }
 
       const cleanReason = String(reason || '').trim();
       const cleanConfirm = String(confirm_text || '').trim().toUpperCase();
@@ -72,10 +104,26 @@ export async function POST(request) {
         return NextResponse.json({ error: 'No active member profiles found to delete.' }, { status: 404 });
       }
 
+      // Guard against accidentally bulk-deleting other super_admin accounts
+      const { data: targetRoles } = await admin
+        .from('user_roles')
+        .select('profile_id, role')
+        .in('profile_id', targets.map((t) => t.id));
+      const superAdminIds = new Set(
+        (targetRoles || []).filter((r) => r.role === 'super_admin').map((r) => r.profile_id)
+      );
+      const safeTargets = targets.filter((t) => !superAdminIds.has(t.id));
+      if (safeTargets.length === 0) {
+        return NextResponse.json(
+          { error: 'Super Admin accounts must be demoted or deleted individually.' },
+          { status: 400 }
+        );
+      }
+
       const nowIso = new Date().toISOString();
       const deletedIds = [];
 
-      for (const target of targets) {
+      for (const target of safeTargets) {
         const { error: delErr } = await admin
           .from('profiles')
           .update({
@@ -99,8 +147,12 @@ export async function POST(request) {
         if (delErr) continue;
 
         if (target.user_id) {
-          await admin.auth.admin.deleteUser(target.user_id).catch(() => {});
+          const { error: authDelErr } = await admin.auth.admin.deleteUser(target.user_id);
+          if (authDelErr) {
+            console.warn(`Auth delete warning for ${target.id}:`, authDelErr.message);
+          }
         }
+        await admin.from('push_subscriptions').delete().eq('profile_id', target.id);
         deletedIds.push(target.id);
       }
 
@@ -145,7 +197,10 @@ export async function POST(request) {
       });
     }
 
-    if (!profile_id || !['suspend', 'restore', 'delete', 'update_permissions'].includes(action)) {
+    if (
+      !profile_id ||
+      !['suspend', 'restore', 'delete', 'activate', 'update_role', 'update_permissions'].includes(action)
+    ) {
       return NextResponse.json({ error: 'Invalid member action request.' }, { status: 400 });
     }
 
@@ -203,10 +258,15 @@ export async function POST(request) {
       }
 
       if (target.user_id) {
-        await admin.auth.admin.updateUserById(target.user_id, {
+        const { error: authBanErr } = await admin.auth.admin.updateUserById(target.user_id, {
           ban_duration: '876000h',
         });
+        if (authBanErr) {
+          console.error('[admin/members/action] Failed to ban suspended auth user:', authBanErr.message);
+        }
+        await admin.auth.admin.signOut(target.user_id, 'global').catch(() => {});
       }
+      await admin.from('push_subscriptions').delete().eq('profile_id', profile_id);
 
       await Promise.all([
         admin.from('account_status_history').insert({
@@ -250,9 +310,12 @@ export async function POST(request) {
       }
 
       if (target.user_id) {
-        await admin.auth.admin.updateUserById(target.user_id, {
+        const { error: authUnbanErr } = await admin.auth.admin.updateUserById(target.user_id, {
           ban_duration: 'none',
         });
+        if (authUnbanErr) {
+          console.error('[admin/members/action] Failed to unban restored auth user:', authUnbanErr.message);
+        }
       }
 
       await Promise.all([
@@ -323,8 +386,12 @@ export async function POST(request) {
       }
 
       if (target.user_id) {
-        await admin.auth.admin.deleteUser(target.user_id);
+        const { error: authDelErr } = await admin.auth.admin.deleteUser(target.user_id);
+        if (authDelErr) {
+          console.error('[admin/members/action] Failed to delete auth user:', authDelErr.message);
+        }
       }
+      await admin.from('push_subscriptions').delete().eq('profile_id', profile_id);
 
       await Promise.all([
         admin.from('account_status_history').insert({
@@ -357,6 +424,79 @@ export async function POST(request) {
       return NextResponse.json({ success: true, account_status: 'deleted' });
     }
 
+    if (action === 'activate') {
+      if (!canPerform(actor, 'restore_member')) {
+        return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      }
+      if (target.account_status !== 'pending') {
+        return NextResponse.json({ error: 'Only pending accounts can be activated.' }, { status: 400 });
+      }
+      const { error: actErr } = await admin
+        .from('profiles')
+        .update({ account_status: 'active' })
+        .eq('id', profile_id);
+      if (actErr) {
+        return NextResponse.json({ error: 'Could not activate member account.' }, { status: 400 });
+      }
+      if (target.user_id) {
+        const { error: unbanErr } = await admin.auth.admin.updateUserById(target.user_id, {
+          ban_duration: 'none',
+        });
+        if (unbanErr) {
+          console.error('[admin/members/action] Failed to unban activated auth user:', unbanErr.message);
+        }
+      }
+      await Promise.all([
+        admin.from('account_status_history').insert({
+          profile_id,
+          action: 'activated',
+          reason: 'Pending registration approved by administrator',
+          performed_by: actor.profile.id,
+        }),
+        admin.from('audit_logs').insert({
+          actor_id: actor.profile.id,
+          action: 'activate_member_account',
+          entity_type: 'profile',
+          entity_id: profile_id,
+          details: { previous_status: target.account_status },
+        }),
+      ]);
+      return NextResponse.json({ success: true, account_status: 'active' });
+    }
+
+    if (action === 'update_role') {
+      if (actor.role !== 'super_admin') {
+        return NextResponse.json({ error: 'Only the Super Admin can change user roles.' }, { status: 403 });
+      }
+      const nextRole = String(body.role || '').trim();
+      if (!ALLOWED_ROLES.has(nextRole)) {
+        return NextResponse.json({ error: 'Invalid role specified.' }, { status: 400 });
+      }
+      // Reset custom permission overrides when changing roles so stale elevated permissions do not persist
+      const { error: roleErr } = await admin
+        .from('user_roles')
+        .upsert({ profile_id, role: nextRole, permissions: {} }, { onConflict: 'profile_id' });
+      if (roleErr) {
+        return NextResponse.json({ error: roleErr.message }, { status: 400 });
+      }
+      await admin.from('audit_logs').insert({
+        actor_id: actor.profile.id,
+        action: 'update_member_role',
+        entity_type: 'user_role',
+        entity_id: profile_id,
+        details: { previous_role: targetRole, new_role: nextRole },
+      });
+      await reportSecurityEvent({
+        event: 'member_role_updated',
+        severity: 'warning',
+        ip,
+        path: '/api/admin/members/action',
+        actorId: actor.profile.id,
+        details: { target_profile_id: profile_id, previous_role: targetRole, new_role: nextRole },
+      });
+      return NextResponse.json({ success: true, role: nextRole });
+    }
+
     if (action === 'update_permissions') {
       if (actor.role !== 'super_admin') {
         return NextResponse.json(
@@ -365,11 +505,20 @@ export async function POST(request) {
         );
       }
 
-      const nextPerms = typeof permissions === 'object' && permissions ? permissions : {};
+      const rawPerms = typeof permissions === 'object' && permissions && !Array.isArray(permissions) ? permissions : {};
+      const nextPerms = {};
+      for (const [k, v] of Object.entries(rawPerms)) {
+        if (ALLOWED_PERMISSION_KEYS.has(k) && typeof v === 'boolean') {
+          nextPerms[k] = v;
+        }
+      }
+
       const { error: permErr } = await admin
         .from('user_roles')
-        .update({ permissions: nextPerms })
-        .eq('profile_id', profile_id);
+        .upsert(
+          { profile_id, role: targetRole, permissions: nextPerms },
+          { onConflict: 'profile_id' }
+        );
 
       if (permErr) {
         return NextResponse.json({ error: permErr.message }, { status: 400 });

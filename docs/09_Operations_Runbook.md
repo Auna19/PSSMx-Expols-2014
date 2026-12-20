@@ -1,19 +1,21 @@
 # Operations Runbook — PSSMx Expols (2014 Set)
 
-**Version:** 1.0  
-**Last Updated:** December 12, 2026
+**Version:** 1.1  
+**Last Updated:** December 19, 2026  
+**Live Portal:** `https://expols.com.ng` | **Android Package:** `ng.com.expols.app`
 
 ---
 
 ## 1. Pre-Launch Production Checklist (300-Member Scale)
-1. **Database Migrations:** Run all 8 SQL migrations (`supabase/migrations/001` through `008_security_and_schema_fixes.sql`) in order in Supabase SQL Editor.
+1. **Database Migrations:** Run all 10 SQL migrations (`supabase/migrations/001` through `010_security_hardening.sql`) in order in Supabase SQL Editor.
 2. **Supabase Tier:** Upgrade project to **Supabase Pro** before opening to 300 alumni (enables automated daily backups + PITR, 500 concurrent Realtime connections, 100 GB storage, and prevents 7-day inactivity pausing).
-3. **Replace Placeholder Content:** Log in as Super Admin → `/admin/content` and update Official Association Bank Name, Account Name, Account Number, Secretariat Phone, and Email (replacing seed placeholders `2014000000` / `+234 800 000 2014`).
+3. **Replace Placeholder Content:** Log in as Super Admin → `/admin/content` and verify Official Association Bank Name, Account Name, Account Number, Secretariat Phone, and Email (`secretariat@expols.com.ng`).
 4. **Record Opening Balance:** Go to `/admin/expenses` → **Set Opening Balance** to record the verified pre-platform treasury balance.
 5. **Provision ≥ 2 Super Admins:** Promote at least two Exco leaders to `super_admin` to eliminate single-person dependency.
-6. **Verify Email & Push Env Vars in Vercel:**
-   - Set all required keys listed in `README.md` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, VAPID keys, `RESEND_API_KEY`, `EMAIL_FROM`, `SECURITY_ALERT_EMAIL`, and optional `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
-   - Verify Resend sending domain (SPF, DKIM, DMARC) so invitations and security alerts do not hit spam.
+6. **Verify Email, DNS & Push Env Vars in Vercel:**
+   - Set all required keys listed in `README.md` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL=https://expols.com.ng`, VAPID keys, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `SUPABASE_CUSTOM_SMTP`, `SECURITY_ALERT_EMAIL`, and optional `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
+   - Confirm Resend domain verification for `expols.com.ng` (DKIM `resend._domainkey`, SPF `rsend`/`send` CNAMEs, DMARC) and confirm branded auth email templates in `supabase/email-templates/` are synced in Supabase Auth.
+7. **Verify Privacy Policy & Android Asset Links:** Confirm `https://expols.com.ng/privacy` and `https://expols.com.ng/.well-known/assetlinks.json` (UTF-8 without BOM) both return `200 OK` and pass Google's Digital Asset Links check.
 
 ---
 
@@ -34,7 +36,12 @@
 
 ---
 
-## 4. Backup, Restore & Security Alert Triage
+## 4. Backup, Restore, Keystore Governance & Security Alert Triage
 - **Database Backups:** Verify daily Supabase Pro automated backups monthly; perform a test restore to a staging branch quarterly.
-- **Health Check:** Monitor `GET /api/health?deep=1` (returns `200 { ok: true, db: "ok" }` or `503` if degraded).
-- **Security Alerts:** All rate-limit and suspicious auth events are logged to `audit_logs`, displayed in the Super Admin notification bell, and emailed (throttled) to `SECURITY_ALERT_EMAIL`.
+- **Android Keystore Dual-Custody Backup Governance:**
+  - The Android release keystore (`android/pssmx-expols-release.keystore`) and credentials (`android/keystore-credentials.txt`) are **never** committed to Git.
+  - Maintain **dual-custody encrypted backups** across at least two Exco officers (e.g., President + General Secretary / Tech Lead) in encrypted vaults (Bitwarden/1Password/encrypted drive) AND store `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_PASSWORD` in GitHub Actions Secrets so cloud builds remain reproducible even if a laptop is lost.
+  - Losing the signing keystore permanently blocks updating existing installations of `ng.com.expols.app` on APKPure or direct installs.
+- **Privacy Policy Maintenance:** Review `src/app/privacy/page.js` (`https://expols.com.ng/privacy`) before any new store listing update or major data-collection change.
+- **Health Check:** Monitor `GET https://expols.com.ng/api/health?deep=1` (returns `200 { ok: true, db: "ok" }` or `503` if degraded).
+- **Security Alerts:** All rate-limit and suspicious auth events are logged to `audit_logs`, displayed in the Super Admin notification bell, and emailed (throttled) to `SECURITY_ALERT_EMAIL` (local loopback probes are ignored automatically).

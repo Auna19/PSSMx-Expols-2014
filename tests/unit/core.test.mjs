@@ -22,6 +22,7 @@ import {
   formatDateTime,
   formatReportPeriodLabel,
   buildContributionReportFilename,
+  sanitizeSpreadsheetCell,
 } from '../../src/lib/formatters.js';
 import {
   mergePrivacySettings,
@@ -29,13 +30,41 @@ import {
   shouldShowDirectoryField,
   shouldDeliverNotification,
 } from '../../src/lib/preferences.js';
+import {
+  escapeHtml,
+  welcomeMemberEmail,
+  paymentApprovedEmail,
+  paymentRejectedEmail,
+  announcementEmail,
+  invitationEmail,
+  invitationEmailText,
+  accountSetupEmail,
+} from '../../src/lib/email-templates.js';
+import { htmlToPlainText } from '../../src/lib/mailer.js';
+import { compressImageIfNeeded } from '../../src/lib/image-compress.js';
 
 describe('Rate Limiter (src/lib/rate-limit.js)', () => {
   beforeEach(() => {
     _resetRateLimitBuckets();
   });
 
-  it('extracts client IP from x-forwarded-for, x-real-ip, or falls back to unknown', () => {
+  it('extracts client IP prioritizing x-vercel-forwarded-for, cf-connecting-ip, x-real-ip, then x-forwarded-for', () => {
+    const reqVercel = {
+      headers: new Headers({
+        'x-vercel-forwarded-for': '198.51.100.42, 10.0.0.1',
+        'x-forwarded-for': '127.0.0.1',
+      }),
+    };
+    assert.equal(getClientIp(reqVercel), '198.51.100.42');
+
+    const reqCf = {
+      headers: new Headers({
+        'cf-connecting-ip': '203.0.113.55',
+        'x-forwarded-for': '127.0.0.1',
+      }),
+    };
+    assert.equal(getClientIp(reqCf), '203.0.113.55');
+
     const req1 = { headers: new Headers({ 'x-forwarded-for': '203.0.113.10, 10.0.0.1' }) };
     assert.equal(getClientIp(req1), '203.0.113.10');
 
@@ -91,8 +120,8 @@ describe('RBAC, Constants & Upload Validation (src/lib/constants.js)', () => {
   });
 
   it('enforces admin default permissions and explicit boolean overrides', () => {
-    assert.equal(canUserPerform('admin', {}, 'invite_member'), true);
-    assert.equal(canUserPerform('admin', { invite_member: false }, 'invite_member'), false);
+    assert.equal(canUserPerform('admin', {}, 'invite_members'), true);
+    assert.equal(canUserPerform('admin', { invite_members: false }, 'invite_members'), false);
     assert.equal(canUserPerform('admin', {}, 'set_opening_balance'), false);
     assert.equal(canUserPerform('admin', { set_opening_balance: true }, 'set_opening_balance'), true);
     assert.equal(canUserPerform('admin', {}, 'add_income'), false);
@@ -135,11 +164,11 @@ describe('RBAC, Constants & Upload Validation (src/lib/constants.js)', () => {
     assert.ok(NIGERIAN_STATES.includes('FCT Abuja'));
   });
 
-  it('defines complete Official Bank Account fields including account_name in DEFAULT_SITE_CONTENT', () => {
+  it('defines complete Official Bank Account fields including account_name and expols.com.ng email in DEFAULT_SITE_CONTENT', () => {
     assert.ok(DEFAULT_SITE_CONTENT.contact.bank_name);
     assert.ok(DEFAULT_SITE_CONTENT.contact.account_name);
     assert.ok(DEFAULT_SITE_CONTENT.contact.account_number);
-    assert.ok(DEFAULT_SITE_CONTENT.contact.email);
+    assert.equal(DEFAULT_SITE_CONTENT.contact.email, 'secretariat@expols.com.ng');
     assert.ok(DEFAULT_SITE_CONTENT.contact.phone);
   });
 });
@@ -195,6 +224,10 @@ describe('Directory Privacy & Notification Preferences (src/lib/preferences.js)'
     assert.equal(shouldShowDirectoryField({ show_whatsapp: false }, 'whatsapp'), false);
     assert.equal(shouldShowDirectoryField({ show_location: false }, 'location'), false);
     assert.equal(shouldShowDirectoryField({ show_occupation: false }, 'occupation'), false);
+    assert.equal(shouldShowDirectoryField({ show_phone: true, show_whatsapp: false }, 'whatsapp'), false);
+    assert.equal(shouldShowDirectoryField({ show_phone: false, show_whatsapp: true }, 'whatsapp'), true);
+    assert.equal(shouldShowDirectoryField({}, 'birthday'), false);
+    assert.equal(shouldShowDirectoryField({}, 'unknown_pii_field'), false);
   });
 
   it('enforces Notification Preferences for announcements, chat, payments, reminders, and security alerts', () => {
@@ -207,7 +240,10 @@ describe('Directory Privacy & Notification Preferences (src/lib/preferences.js)'
     assert.equal(shouldDeliverNotification({ in_app_chat: false }, 'chat'), false);
     assert.equal(shouldDeliverNotification({ in_app_chat: false }, 'direct_message'), false);
     assert.equal(shouldDeliverNotification({ email_payments: false }, 'payment_approved'), false);
+    assert.equal(shouldDeliverNotification({ email_payments: false }, 'payment_rejected'), false);
+    assert.equal(shouldDeliverNotification({ email_payments: false }, 'payment'), false);
     assert.equal(shouldDeliverNotification({ contribution_reminders: false }, 'contribution_reminder'), false);
+    assert.equal(shouldDeliverNotification({ contribution_reminders: false }, 'reminder'), false);
     // Security alerts must always deliver regardless of user preferences
     assert.equal(
       shouldDeliverNotification(
@@ -216,5 +252,88 @@ describe('Directory Privacy & Notification Preferences (src/lib/preferences.js)'
       ),
       true
     );
+  });
+});
+
+describe('Email Templates & Plain-Text Mailer (src/lib/email-templates.js, mailer.js)', () => {
+  it('escapes HTML special characters across all template fields to prevent injection', () => {
+    assert.equal(escapeHtml(`<script>"a'&b"</script>`), '&lt;script&gt;&quot;a&#39;&amp;b&quot;&lt;/script&gt;');
+
+    const xss = '<img src=x onerror=alert(1)>';
+    const inviteHtml = invitationEmail({
+      firstName: xss,
+      inviteUrl: 'https://expols.com.ng/register?invite=abc123',
+      personalMessage: xss,
+      expiresAt: '2026-12-31T00:00:00Z',
+    });
+    assert.ok(!inviteHtml.includes('<img src=x'));
+    assert.ok(inviteHtml.includes('&lt;img src=x onerror=alert(1)&gt;'));
+    assert.ok(inviteHtml.includes('<!DOCTYPE html>'));
+
+    const welcome = welcomeMemberEmail({ firstName: xss });
+    assert.ok(!welcome.html.includes('<img src=x'));
+
+    const approved = paymentApprovedEmail({ firstName: xss, amount: 2000, monthsLabel: '<b>Jul</b>' });
+    assert.ok(!approved.html.includes('<b>Jul</b>'));
+
+    const rejected = paymentRejectedEmail({ firstName: xss, amount: 1000, reason: xss, requiresResubmission: true });
+    assert.ok(!rejected.html.includes('<img src=x'));
+
+    const ann = announcementEmail({ title: xss, content: xss, priority: 'urgent' });
+    assert.ok(!ann.html.includes('<img src=x'));
+
+    const setup = accountSetupEmail({ firstName: xss, setupUrl: 'https://expols.com.ng/reset-password' });
+    assert.ok(!setup.includes('<img src=x'));
+    assert.ok(setup.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  });
+
+  it('generates clean plain-text invitations and decodes HTML entities in htmlToPlainText', () => {
+    const text = invitationEmailText({
+      firstName: 'Sarah',
+      inviteUrl: 'https://expols.com.ng/register?invite=xyz',
+      personalMessage: 'Welcome home!',
+      expiresAt: '2026-12-31T00:00:00Z',
+    });
+    assert.ok(text.includes('Dear Sarah,'));
+    assert.ok(text.includes('Welcome home!'));
+    assert.ok(text.includes('https://expols.com.ng/register?invite=xyz'));
+
+    const decoded = htmlToPlainText('<p>Hello &amp; welcome &lt;Alumni&gt; &quot;2014&quot; &#39;Set&#39;</p>');
+    assert.equal(decoded, 'Hello & welcome <Alumni> "2014" \'Set\'');
+  });
+});
+
+describe('Client Image Compression Guards (src/lib/image-compress.js)', () => {
+  it('passes through null, non-image, GIF, and already-small files safely in Node/SSR', async () => {
+    assert.equal(await compressImageIfNeeded(null), null);
+
+    const pdf = { name: 'receipt.pdf', type: 'application/pdf', size: 400_000 };
+    assert.equal(await compressImageIfNeeded(pdf), pdf);
+
+    const gif = { name: 'anim.gif', type: 'image/gif', size: 500_000 };
+    assert.equal(await compressImageIfNeeded(gif), gif);
+
+    const smallImg = { name: 'avatar.png', type: 'image/png', size: 120_000 };
+    assert.equal(await compressImageIfNeeded(smallImg, 285), smallImg);
+  });
+});
+
+describe('Security Controls (Formula Injection & Upload Allowlist)', () => {
+  it('neutralizes CSV/Excel formula injection triggers while preserving safe numbers and text', () => {
+    assert.equal(sanitizeSpreadsheetCell('=HYPERLINK("http://evil.test","click")'), `'=HYPERLINK("http://evil.test","click")`);
+    assert.equal(sanitizeSpreadsheetCell("+cmd|' /C calc'!A0"), `'+cmd|' /C calc'!A0`);
+    assert.equal(sanitizeSpreadsheetCell('-2+3'), `'-2+3`);
+    assert.equal(sanitizeSpreadsheetCell('@SUM(A1:A2)'), `'@SUM(A1:A2)`);
+    assert.equal(sanitizeSpreadsheetCell('  =1+1'), `'  =1+1`);
+    assert.equal(sanitizeSpreadsheetCell('Sarah Kwatu'), 'Sarah Kwatu');
+    assert.equal(sanitizeSpreadsheetCell(1000), 1000);
+    assert.equal(sanitizeSpreadsheetCell(null), '');
+  });
+
+  it('rejects dangerous SVG and HTML upload types in validateUploadFile', () => {
+    assert.equal(validateUploadFile({ name: 'evil.svg', type: 'image/svg+xml', size: 1024 }).valid, false);
+    assert.equal(validateUploadFile({ name: 'phish.html', type: 'text/html', size: 1024 }).valid, false);
+    assert.equal(validateUploadFile({ name: 'script.js', type: 'application/javascript', size: 1024 }).valid, false);
+    assert.equal(validateUploadFile({ name: 'receipt.jpg', type: 'image/jpeg', size: 102_400 }).valid, true);
   });
 });

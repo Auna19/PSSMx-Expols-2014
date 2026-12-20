@@ -64,12 +64,21 @@ export default function MyProfilePage() {
     const ext = file.name.split('.').pop();
     const path = `${profile.user_id}/${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true });
-    if (!error) {
-      const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
-      await supabase.from('profiles').update({ avatar_url: pub.publicUrl }).eq('id', profile.id);
-      await refreshProfile();
-      toast.success('Profile photo updated.');
+    if (error) {
+      toast.error(error.message || 'Could not upload profile photo.');
+      return;
     }
+    const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
+    const { error: profErr } = await supabase
+      .from('profiles')
+      .update({ avatar_url: pub.publicUrl })
+      .eq('id', profile.id);
+    if (profErr) {
+      toast.error(profErr.message || 'Photo uploaded, but could not save to profile.');
+      return;
+    }
+    await refreshProfile();
+    toast.success('Profile photo updated.');
   };
 
   const handleSave = async (e) => {
@@ -78,13 +87,18 @@ export default function MyProfilePage() {
     setSaving(true);
     setSaved(false);
     const supabase = createClient();
-    await supabase
+    const { error: saveErr } = await supabase
       .from('profiles')
       .update({
         ...form,
         updated_at: new Date().toISOString(),
       })
       .eq('id', profile.id);
+    if (saveErr) {
+      setSaving(false);
+      toast.error(saveErr.message || 'Could not save profile details.');
+      return;
+    }
     await refreshProfile();
     setSaving(false);
     setSaved(true);

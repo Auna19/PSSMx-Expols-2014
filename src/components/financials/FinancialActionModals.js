@@ -310,9 +310,9 @@ export function OpeningBalanceModal({ open, onClose, existingSummary, role, onSu
                 </label>
                 <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
               </div>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-semibold text-navy-900 hover:border-navy-700">
-                <FileUp className="h-4 w-4 text-slate-400" />
-                <span>{receiptFile ? receiptFile.name : 'Select supporting image or PDF'}</span>
+              <label className="flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3.5 text-xs font-semibold text-navy-900 hover:border-navy-700">
+                <FileUp className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">{receiptFile ? receiptFile.name : 'Select supporting image or PDF'}</span>
                 <input
                   type="file"
                   accept="image/*,.pdf"
@@ -691,9 +691,9 @@ export function AddFinancialEntryModal({
                 </label>
                 <UploadInfoHint text="Images are automatically resized to 250 KB – 300 KB (max 300 KB). Accepted: Image or PDF." />
               </div>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-navy-900 hover:border-navy-700">
-                <FileUp className="h-4 w-4 text-slate-400" />
-                <span>{receiptFile ? receiptFile.name : 'Select receipt image or PDF'}</span>
+              <label className="flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-navy-900 hover:border-navy-700">
+                <FileUp className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">{receiptFile ? receiptFile.name : 'Select receipt image or PDF'}</span>
                 <input
                   type="file"
                   accept="image/*,.pdf"

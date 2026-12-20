@@ -39,7 +39,7 @@ export default function AdminPaymentsPage() {
     setSelected(sub);
     setReason('');
     setReceiptUrl('');
-    if (sub.receipt_url) {
+    if (sub.receipt_url && sub.member_id && sub.receipt_url.startsWith(`${sub.member_id}/`)) {
       const supabase = createClient();
       const { data } = await supabase.storage
         .from('receipts')
@@ -52,19 +52,32 @@ export default function AdminPaymentsPage() {
     if (!selected) return;
     setProcessing(true);
     setFeedback('');
-    const supabase = createClient();
-    const { error } = await supabase.rpc('approve_payment_submission', {
-      p_submission_id: selected.id,
-      p_notes: reason.trim() || null,
-    });
-    setProcessing(false);
-    if (error) {
-      setFeedback(`Error: ${error.message}`);
-      toast.error(error.message, 'Approval Failed');
-    } else {
-      toast.success('Payment approved and contribution months cleared.');
-      setSelected(null);
-      await load();
+    try {
+      const res = await fetch('/api/admin/payments/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'approve',
+          submission_id: selected.id,
+          notes: reason.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      setProcessing(false);
+      if (!res.ok) {
+        const msg = json.error || 'Approval failed.';
+        setFeedback(`Error: ${msg}`);
+        toast.error(msg, 'Approval Failed');
+      } else {
+        toast.success('Payment approved and contribution months cleared.');
+        setSelected(null);
+        await load();
+      }
+    } catch (err) {
+      setProcessing(false);
+      const msg = err.message || 'Approval failed.';
+      setFeedback(`Error: ${msg}`);
+      toast.error(msg, 'Approval Failed');
     }
   };
 
@@ -75,20 +88,34 @@ export default function AdminPaymentsPage() {
       return;
     }
     setProcessing(true);
-    const supabase = createClient();
-    const { error } = await supabase.rpc('reject_payment_submission', {
-      p_submission_id: selected.id,
-      p_reason: reason.trim(),
-      p_requires_resubmission: requiresResubmission,
-    });
-    setProcessing(false);
-    if (error) {
-      setFeedback(`Error: ${error.message}`);
-      toast.error(error.message, 'Action Failed');
-    } else {
-      toast.info(requiresResubmission ? 'Returned for resubmission.' : 'Payment rejected.');
-      setSelected(null);
-      await load();
+    setFeedback('');
+    try {
+      const res = await fetch('/api/admin/payments/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject',
+          submission_id: selected.id,
+          reason: reason.trim(),
+          requires_resubmission: requiresResubmission,
+        }),
+      });
+      const json = await res.json();
+      setProcessing(false);
+      if (!res.ok) {
+        const msg = json.error || 'Action failed.';
+        setFeedback(`Error: ${msg}`);
+        toast.error(msg, 'Action Failed');
+      } else {
+        toast.info(requiresResubmission ? 'Returned for resubmission.' : 'Payment rejected.');
+        setSelected(null);
+        await load();
+      }
+    } catch (err) {
+      setProcessing(false);
+      const msg = err.message || 'Action failed.';
+      setFeedback(`Error: ${msg}`);
+      toast.error(msg, 'Action Failed');
     }
   };
 

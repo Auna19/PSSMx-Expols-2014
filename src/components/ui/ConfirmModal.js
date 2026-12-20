@@ -10,6 +10,7 @@ export default function ConfirmModal({
   confirmLabel = 'Yes, Delete',
   cancelLabel = 'Cancel',
   variant = 'danger',
+  loading = false,
   onConfirm,
   onCancel,
 }) {
@@ -23,13 +24,14 @@ export default function ConfirmModal({
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (loading) return;
         e.preventDefault();
         onCancel?.();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onCancel]);
+  }, [open, loading, onCancel]);
 
   if (!open) return null;
 
@@ -37,7 +39,9 @@ export default function ConfirmModal({
 
   return (
     <div
-      onClick={onCancel}
+      onClick={() => {
+        if (!loading) onCancel?.();
+      }}
       role="presentation"
       className="motion-fade-in fixed inset-0 z-[90] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-xs"
     >
@@ -76,19 +80,21 @@ export default function ConfirmModal({
           <button
             ref={cancelRef}
             type="button"
+            disabled={loading}
             onClick={onCancel}
-            className="motion-btn rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="motion-btn rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
+            disabled={loading}
             onClick={onConfirm}
-            className={`motion-btn rounded-xl px-4 py-2 text-xs font-bold text-white ${
+            className={`motion-btn rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-60 ${
               isPrimary ? 'bg-navy-900 hover:bg-navy-800' : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
-            {confirmLabel}
+            {loading ? 'Processing...' : confirmLabel}
           </button>
         </div>
       </div>

@@ -1,15 +1,15 @@
 # API Documentation & Postman Testing Guide — PSSMx Expols
 
-**Version:** 1.0  
-**Last Updated:** December 13, 2026  
+**Version:** 1.1  
+**Last Updated:** December 19, 2026  
 **Local Base URL:** `http://localhost:3000`  
-**Production Base URL:** Your deployed Vercel domain (e.g., `https://pssmx-expols.vercel.app`)
+**Production Base URL:** `https://expols.com.ng`
 
 ---
 
 ## 1. Quick Start for Anyone Using Postman (Read This First)
 
-This guide documents **all 15 backend API routes** in the PSSMx Expols platform. Even if you are new to Postman, follow these 3 steps to start testing in under 2 minutes:
+This guide documents **all 17 backend API routes** in the PSSMx Expols platform. Even if you are new to Postman, follow these 3 steps to start testing in under 2 minutes:
 
 ### Step A — Create a Postman Environment
 1. Open **Postman** → click **Environments** (left sidebar) → **+** (Create Environment) → name it `PSSMx Local`.
@@ -59,21 +59,23 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 | 2 | Auth | `POST` `/api/auth/signup` | Public | Yes (10 / 10m) |
 | 3 | Auth | `GET` `/api/auth/validate-invitation` | Public | Yes (25 / 5m) |
 | 4 | Auth | `POST` `/api/auth/register-profile` | Authenticated (matching user) | Yes (10 / 1m) |
-| 5 | Chat | `GET` `/api/chat/dm` | Authenticated (Active) | No |
-| 6 | Chat | `POST` `/api/chat/dm` | Authenticated (Active) | No |
-| 7 | Chat | `GET` `/api/chat/message` | Authenticated (Channel member) | No |
-| 8 | Chat | `POST` `/api/chat/message` | Authenticated (Channel member) | No |
-| 9 | Chat | `DELETE` `/api/chat/message` | Sender (or Admin in public channels) | No |
-| 10 | Push | `POST` `/api/push/subscribe` | Authenticated | No |
-| 11 | Push | `DELETE` `/api/push/subscribe` | Authenticated | No |
-| 12 | Push | `POST` `/api/push/notify` | Authenticated (`admin` for announcements) | Yes (30 / 1m) |
-| 13 | Admin | `PATCH` / `DELETE` `/api/admin/chat-channels` | `super_admin` only | No |
-| 14 | Admin | `POST` `/api/admin/create-member` | `admin` / `super_admin` (`create_member`) | No |
-| 15 | Admin | `GET` / `POST` / `PATCH` `/api/admin/invitations` | `admin` / `super_admin` (`invite_member`) | No |
-| 16 | Admin | `POST` `/api/admin/members/action` | `admin` (suspend/restore), `super_admin` (delete) | No |
-| 17 | Admin | `POST` `/api/admin/opening-balance` | `super_admin` / authorized `finance_officer` | No |
-| 18 | Admin | `POST` `/api/admin/financial-entry` | Authorized `admin` / `finance_officer` / `super_admin` | No |
-| 19 | Admin | `GET` `/api/admin/financial-reports` | Authorized (`view_financial_reports`) | No |
+| 5 | Directory | `GET` `/api/directory` | Authenticated (Server-enforced privacy redaction) | No |
+| 6 | Chat | `GET` `/api/chat/channels` | Authenticated (`admin` channels restricted to Exco) | No |
+| 7 | Chat | `GET` `/api/chat/dm` | Authenticated (Active) | No |
+| 8 | Chat | `POST` `/api/chat/dm` | Authenticated (Active) | No |
+| 9 | Chat | `GET` `/api/chat/message` | Authenticated (Channel member) | No |
+| 10 | Chat | `POST` `/api/chat/message` | Authenticated (Channel member) | No |
+| 11 | Chat | `DELETE` `/api/chat/message` | Sender (or Admin in public channels) | No |
+| 12 | Push | `POST` `/api/push/subscribe` | Authenticated | No |
+| 13 | Push | `DELETE` `/api/push/subscribe` | Authenticated | No |
+| 14 | Push | `POST` `/api/push/notify` | Authenticated (`admin` for announcements) | Yes (30 / 1m) |
+| 15 | Admin | `PATCH` / `DELETE` `/api/admin/chat-channels` | `super_admin` only | No |
+| 16 | Admin | `POST` `/api/admin/create-member` | `admin` / `super_admin` (`create_member`) | No |
+| 17 | Admin | `GET` / `POST` / `PATCH` / `DELETE` `/api/admin/invitations` | `admin` / `super_admin` (`invite_members`) | No |
+| 18 | Admin | `POST` `/api/admin/members/action` | `admin` (`suspend`/`restore`/`activate`), `super_admin` (`delete`/`bulk_delete`/`update_role`/`update_permissions`) | No |
+| 19 | Admin | `POST` `/api/admin/opening-balance` | `super_admin` / authorized `finance_officer` | No |
+| 20 | Admin | `POST` `/api/admin/financial-entry` | Authorized `admin` / `finance_officer` / `super_admin` | No |
+| 21 | Admin | `GET` `/api/admin/financial-reports` | Authorized (`view_financial_reports`) | No |
 
 ---
 
@@ -152,9 +154,21 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 
 ---
 
-### C. Community Chat & 1-to-1 Direct Messages
+### C. Alumni Directory & Community Chat
 
-#### 5. List My Direct Message Threads
+#### 5. Fetch Privacy-Filtered Alumni Directory
+- **Method & URL:** `GET {{base_url}}/api/directory`
+- **Auth:** Required (`Cookie: {{session_cookie}}`)
+- **What it does:** Returns active alumni profiles with each member's `privacy_settings` enforced on the server before serialization — hidden `email`, `phone_number`, `whatsapp_number`, `date_of_birth`, or `current_location` fields are returned as `null` for other members while always remaining visible to the member themselves.
+- **Success Response (`200 OK`):** `{ "members": [ { "id": "...", "first_name": "...", "email": null, "phone_number": null, ... } ] }`
+
+#### 6. List Accessible Community Chat Channels
+- **Method & URL:** `GET {{base_url}}/api/chat/channels`
+- **Auth:** Required (`Cookie: {{session_cookie}}`)
+- **What it does:** Returns non-DM community chat channels; `admin` channels are automatically excluded for regular `member` accounts.
+- **Success Response (`200 OK`):** `{ "channels": [ { "id": "...", "name": "2014 Set General", "group_type": "general" } ] }`
+
+#### 7. List My Direct Message Threads
 - **Method & URL:** `GET {{base_url}}/api/chat/dm`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **Success Response (`200 OK`):**
@@ -176,7 +190,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 }
 ```
 
-#### 6. Start or Open a 1-to-1 Direct Message Thread
+#### 8. Start or Open a 1-to-1 Direct Message Thread
 - **Method & URL:** `POST {{base_url}}/api/chat/dm`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **Request Body:**
@@ -187,13 +201,13 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 - **Expected Responses:** `200 OK` (`{ "thread": { ... } }`), `400 Bad Request` (missing ID or messaging yourself), `404 Not Found` (inactive/deleted target).
 
-#### 7. Fetch Messages in a Channel or DM (Latest 150)
+#### 9. Fetch Messages in a Channel or DM (Latest 150)
 - **Method & URL:** `GET {{base_url}}/api/chat/message?groupId={{group_id}}`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **What it does:** Returns the latest 150 messages in chronological order along with fresh signed URLs for image/document/voice-note attachments.
 - **Expected Responses:** `200 OK` (`{ "messages": [ ... ] }`), `400 Bad Request` (missing `groupId`), `403 Forbidden` (no access to private DM or admin channel), `404 Not Found`.
 
-#### 8. Send a Message (Text, Reply, Image, Document, or Voice Note)
+#### 10. Send a Message (Text, Reply, Image, Document, or Voice Note)
 - **Method & URL:** `POST {{base_url}}/api/chat/message`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **Request Body:**
@@ -207,7 +221,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 - **Success Response (`200 OK`):** `{ "id": "NEW_MESSAGE_UUID" }`
 
-#### 9. Delete a Message (and Purge Its Storage Attachments)
+#### 11. Delete a Message (and Purge Its Storage Attachments)
 - **Method & URL:** `DELETE {{base_url}}/api/chat/message?id={{message_id}}`
 - **Auth:** Required (`Cookie: {{session_cookie}}` — Sender only in DMs; Sender or Admin in public channels)
 - **Success Response (`200 OK`):** `{ "deleted": true }`
@@ -216,7 +230,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 
 ### D. Web Push Notifications (Android PWA & Web)
 
-#### 10. Save / Update Push Subscription
+#### 12. Save / Update Push Subscription
 - **Method & URL:** `POST {{base_url}}/api/push/subscribe`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **Request Body:**
@@ -231,7 +245,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 - **Success Response (`200 OK`):** `{ "subscribed": true }`
 
-#### 11. Remove Push Subscription
+#### 13. Remove Push Subscription
 - **Method & URL:** `DELETE {{base_url}}/api/push/subscribe`
 - **Auth:** Required (`Cookie: {{session_cookie}}`)
 - **Request Body (optional `endpoint` — omit to remove all devices for current user):**
@@ -242,7 +256,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 - **Success Response (`200 OK`):** `{ "unsubscribed": true }`
 
-#### 12. Trigger Push Notification (Chat / DM / Announcement)
+#### 14. Trigger Push Notification (Chat / DM / Announcement)
 - **Method & URL:** `POST {{base_url}}/api/push/notify`
 - **Auth:** Required (`Cookie: {{session_cookie}}`, Rate limit: 30 / min)
   - `kind: "announcement"` requires `admin` or `super_admin`.
@@ -271,7 +285,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 
 > **Role Requirement:** Log in as a `super_admin`, `admin`, or `finance_officer` to test these routes. Testing them with a regular `member` cookie is a great negative test — every route must return **`403 Forbidden`**.
 
-#### 13. Edit or Delete a Community Chat Channel (`super_admin` only)
+#### 15. Edit or Delete a Community Chat Channel (`super_admin` only)
 - **Edit Channel:** `PATCH {{base_url}}/api/admin/chat-channels`
 ```json
 {
@@ -284,7 +298,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 - **Delete Channel:** `DELETE {{base_url}}/api/admin/chat-channels?id={{group_id}}`
 - **Expected Responses:** `200 OK`, `400 Bad Request` (cannot edit/delete DM threads), `403 Forbidden` (non-Super Admin).
 
-#### 14. Create a Member Account Directly (Admin)
+#### 16. Create a Member Account Directly (Admin)
 - **Method & URL:** `POST {{base_url}}/api/admin/create-member`
 - **Auth:** `super_admin` or authorized `admin` (`create_member`)
 - **Request Body:**
@@ -303,7 +317,8 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 - **Success Response (`200 OK`):** Creates auth account + profile + default chat membership + emails password setup link.
 
-#### 15. Manage Member Invitations (`GET`, `POST`, `PATCH`)
+#### 17. Manage Member Invitations (`GET`, `POST`, `PATCH`, `DELETE`)
+- **Auth:** `super_admin` or authorized `admin` (`invite_members`).
 - **List Invitations:** `GET {{base_url}}/api/admin/invitations`
 - **Send New Invitation:** `POST {{base_url}}/api/admin/invitations`
 ```json
@@ -314,6 +329,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
   "personal_message": "Welcome back to the 2014 Set platform!"
 }
 ```
+*(Note: The API returns `invite_url`, `email_sent`, and invitation metadata — raw secret tokens are never exposed in responses.)*
 - **Resend or Revoke Invitation:** `PATCH {{base_url}}/api/admin/invitations`
 ```json
 {
@@ -322,10 +338,16 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 }
 ```
 *(Valid `action` values: `"resend"` or `"revoke"`)*
+- **Delete One or Multiple Invitations (`invite_members`, max 50 per batch):** `DELETE {{base_url}}/api/admin/invitations`
+```json
+{
+  "ids": ["INVITATION_UUID_1", "INVITATION_UUID_2"]
+}
+```
 
-#### 16. Suspend, Restore, or Delete a Member Account
+#### 18. Manage Member Lifecycle, Roles & Permissions
 - **Method & URL:** `POST {{base_url}}/api/admin/members/action`
-- **Auth:** `admin` / `super_admin` for `suspend`/`restore`; **`super_admin` ONLY** for `delete`.
+- **Auth:** `admin` / `super_admin` for `suspend`, `restore`, and `activate`; **`super_admin` ONLY** for `delete`, `bulk_delete`, `update_role`, and `update_permissions`.
 - **Suspend Request Body:**
 ```json
 {
@@ -342,6 +364,14 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
   "reason": "Verification completed"
 }
 ```
+- **Activate Pending Member Body:**
+```json
+{
+  "profile_id": "{{target_profile_id}}",
+  "action": "activate",
+  "reason": "Identity verified by Exco"
+}
+```
 - **Delete Request Body (`super_admin` only — preserves financial history, redacts PII):**
 ```json
 {
@@ -351,8 +381,36 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
   "confirm_text": "member.email@example.com"
 }
 ```
+- **Bulk Delete Request Body (`super_admin` only — max 25 per batch, blocks self & other `super_admin` accounts):**
+```json
+{
+  "action": "bulk_delete",
+  "profile_ids": ["PROFILE_UUID_1", "PROFILE_UUID_2"],
+  "reason": "Duplicate test accounts cleanup",
+  "confirm_text": "DELETE"
+}
+```
+- **Update Role (`super_admin` only):**
+```json
+{
+  "profile_id": "{{target_profile_id}}",
+  "action": "update_role",
+  "role": "finance_officer"
+}
+```
+- **Update Granular Permissions (`super_admin` only):**
+```json
+{
+  "profile_id": "{{target_profile_id}}",
+  "action": "update_permissions",
+  "permissions": {
+    "verify_payments": true,
+    "view_financial_reports": true
+  }
+}
+```
 
-#### 17. Set or Correct Opening Balance
+#### 19. Set or Correct Opening Balance
 - **Method & URL:** `POST {{base_url}}/api/admin/opening-balance`
 - **Auth:** `super_admin` or authorized `finance_officer` (`set_opening_balance`). Corrections to an existing balance require `super_admin` + `correction_reason`.
 - **Request Body:**
@@ -367,7 +425,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 *(For replacement instead of adding, set `"correction_mode": "replace"`.)*
 
-#### 18. Record Income or Expense Financial Entry
+#### 20. Record Income or Expense Financial Entry
 - **Method & URL:** `POST {{base_url}}/api/admin/financial-entry`
 - **Auth:** Requires `add_income` (for `income`) or `add_expense` (for `expense`).
 - **Request Body:**
@@ -385,7 +443,7 @@ PSSMx Expols uses **Supabase HTTP-Only Session Cookies** (`@supabase/ssr`), not 
 ```
 *(Set `"entry_type": "income"` for additional funds/donations.)*
 
-#### 19. Query Date-Range Financial Reports
+#### 21. Query Date-Range Financial Reports
 - **Method & URL:** `GET {{base_url}}/api/admin/financial-reports?startDate=2026-07-01&endDate=2026-12-31&search=`
   - Tip: Pass `?defaultLatest=true` with no dates to automatically load the latest month with approved contributions.
 - **Auth:** Requires `view_financial_reports` permission.

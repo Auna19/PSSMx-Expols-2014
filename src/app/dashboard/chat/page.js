@@ -548,18 +548,6 @@ export default function CommunityChatPage() {
         return;
       }
 
-      fetch('/api/push/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'chat',
-          group_id: activeGroup.id,
-          message:
-            text.trim() ||
-            (voiceBlob ? 'Sent a voice note' : attachment ? `Shared ${attachment.name}` : 'New message'),
-        }),
-      }).catch(() => {});
-
       setText('');
       clearAttachment();
       if (voiceBlob) cancelRecording();
@@ -693,15 +681,15 @@ export default function CommunityChatPage() {
     setDmPickerOpen(true);
     setAlumniSearch('');
     if (alumniList.length === 0 && isSupabaseConfigured()) {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from('profiles')
-        .select('id, first_name, last_name, avatar_url, occupation')
-        .eq('account_status', 'active')
-        .eq('is_deleted', false)
-        .neq('id', profile?.id)
-        .order('first_name', { ascending: true });
-      setAlumniList(data || []);
+      try {
+        const res = await fetch('/api/directory', { cache: 'no-store' });
+        const json = await res.json();
+        if (res.ok) {
+          setAlumniList((json.members || []).filter((m) => m.id !== profile?.id));
+        }
+      } catch {
+        setAlumniList([]);
+      }
     }
   };
 
@@ -731,7 +719,7 @@ export default function CommunityChatPage() {
     : activeGroup?.description || '';
 
   return (
-    <div className="flex h-[calc(100dvh-6.75rem)] min-h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:h-[calc(100dvh-4.75rem)] md:flex-row">
+    <div className="flex h-[calc(100dvh-6.75rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:flex-row lg:h-[calc(100dvh-4.75rem)]">
       {/* Left Sidebar: Community Channels + Direct Messages */}
       <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50/70 md:w-60 md:border-b-0 md:border-r lg:w-64">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -855,7 +843,12 @@ export default function CommunityChatPage() {
                       }`}
                     >
                       <MessageCircle className={`h-4 w-4 shrink-0 ${active ? 'text-gold-400' : 'text-slate-400'}`} />
-                      <span className="truncate">{peerName}</span>
+                      <span className="min-w-0 flex-1 truncate">{peerName}</span>
+                      {(unreadCounts[t.id] || 0) > 0 && (
+                        <span className="inline-flex min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gold-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-navy-950">
+                          {unreadCounts[t.id] > 99 ? '99+' : unreadCounts[t.id]}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -990,14 +983,18 @@ export default function CommunityChatPage() {
                     )}
 
                     {(m.is_deleted || m.content) && (
-                      <p className={`whitespace-pre-wrap text-xs leading-relaxed ${m.is_deleted ? 'italic opacity-70' : ''}`}>
+                      <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed ${m.is_deleted ? 'italic opacity-70' : ''}`}>
                         {m.is_deleted ? 'This message was removed.' : m.content}
                       </p>
                     )}
 
                     {!m.is_deleted &&
                       (m.attachments || []).map((att) => {
-                        const attSrc = att.resolved_url || att.file_url;
+                        const supaOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+                        const rawUrl = att.resolved_url || '';
+                        const attSrc =
+                          rawUrl && (!supaOrigin || rawUrl.startsWith(supaOrigin)) ? rawUrl : '';
+                        if (!attSrc) return null;
                         const isImage =
                           att.file_type?.startsWith('image/') ||
                           /\.(png|jpe?g|gif|webp)$/i.test(att.file_name || '');
@@ -1024,11 +1021,11 @@ export default function CommunityChatPage() {
                               <a
                                 href={attSrc}
                                 target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
+                                rel="noopener noreferrer"
+                                className="inline-flex max-w-full items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs underline"
                               >
-                                <FileText className="h-4 w-4" />
-                                <span>{att.file_name}</span>
+                                <FileText className="h-4 w-4 shrink-0" />
+                                <span className="break-words [overflow-wrap:anywhere]">{att.file_name}</span>
                               </a>
                             )}
                           </div>

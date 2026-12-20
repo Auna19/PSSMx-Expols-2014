@@ -50,10 +50,10 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(page.getByRole('heading', { name: /Memories & Photo Archive/i })).toBeVisible();
 
     // Filter by School Days
-    await page.getByRole('button', { name: 'School Days' }).click();
+    await page.getByRole('button', { name: 'School Days', exact: true }).click();
 
     // Reset to All Memories and open first image in lightbox
-    await page.getByRole('button', { name: 'All Memories' }).click();
+    await page.getByRole('button', { name: 'All Memories', exact: true }).click();
     const galleryImages = page.locator('main img');
     const count = await galleryImages.count();
     expect(count).toBeGreaterThanOrEqual(2);
@@ -63,12 +63,11 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
     await expect(page.getByText(/^1 \/ \d+$/)).toBeVisible();
 
-    // Next image
-    await page.getByRole('button', { name: 'Next image' }).click();
+    // Next image via keyboard ArrowRight, then close via Escape
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByText(/^2 \/ \d+$/)).toBeVisible();
 
-    // Close lightbox
-    await page.getByRole('button', { name: 'Close' }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Close' })).not.toBeVisible();
   });
 
@@ -161,17 +160,35 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     expect(homeRes.headers()['x-frame-options']).toBe('DENY');
     expect(homeRes.headers()['x-content-type-options']).toBe('nosniff');
     expect(homeRes.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(homeRes.headers()['cross-origin-opener-policy']).toBe('same-origin');
     expect(homeRes.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect(homeRes.headers()['content-security-policy']).toContain("media-src 'self' https://*.supabase.co blob: data:");
+    expect(homeRes.headers()['content-security-policy']).toContain("object-src 'none'");
+    expect(homeRes.headers()['content-security-policy']).toMatch(
+      /media-src 'self' https:\/\/[a-z0-9*.-]+\.supabase\.co blob: data:/
+    );
 
     const protectedEndpoints = [
       { method: 'get', url: '/api/admin/invitations' },
+      { method: 'post', url: '/api/admin/invitations' },
+      { method: 'patch', url: '/api/admin/invitations' },
+      { method: 'delete', url: '/api/admin/invitations' },
       { method: 'post', url: '/api/admin/opening-balance' },
       { method: 'post', url: '/api/admin/financial-entry' },
       { method: 'post', url: '/api/admin/create-member' },
       { method: 'post', url: '/api/admin/members/action' },
+      { method: 'post', url: '/api/admin/members/action', data: { action: 'bulk_delete', profile_ids: ['x'] } },
+      { method: 'post', url: '/api/admin/payments/action' },
+      { method: 'post', url: '/api/admin/content' },
+      { method: 'get', url: '/api/financial-summary' },
+      { method: 'post', url: '/api/contributions/submit' },
+      { method: 'get', url: '/api/announcements' },
+      { method: 'post', url: '/api/announcements' },
+      { method: 'delete', url: '/api/announcements?id=test' },
+      { method: 'get', url: '/api/documents' },
       { method: 'post', url: '/api/push/subscribe' },
+      { method: 'delete', url: '/api/push/subscribe' },
       { method: 'post', url: '/api/push/notify' },
+      { method: 'get', url: '/api/directory' },
       { method: 'patch', url: '/api/admin/chat-channels' },
       { method: 'delete', url: '/api/admin/chat-channels?id=test' },
       { method: 'get', url: '/api/chat/channels' },
@@ -183,7 +200,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
       { method: 'post', url: '/api/auth/register-profile' },
     ];
     for (const ep of protectedEndpoints) {
-      const r = await request[ep.method](ep.url, { data: {} });
+      const r = await request[ep.method](ep.url, { data: ep.data || {} });
       expect([401, 403]).toContain(r.status());
     }
   });
@@ -224,12 +241,17 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     }
   });
 
-  test('Registration validates minimum password length and password confirmation match', async ({ page }) => {
+  test('Registration validates minimum password length, password match, and autocomplete hygiene', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.locator('form')).toHaveAttribute('autocomplete', 'off');
+    await expect(page.locator('input[type="password"]')).toHaveAttribute('autocomplete', 'new-password');
+
     await page.goto('/register');
-    await page.locator('input[placeholder="e.g. Sarah"]').fill('Test');
-    await page.locator('input[placeholder="e.g. Kwatu"]').fill('Alumni');
-    await page.locator('input[type="email"]').fill('qa.validation@example.com');
-    await page.locator('input[type="tel"]').first().fill('+2348012345678');
+    await expect(page.locator('form')).toHaveAttribute('autocomplete', 'off');
+    await page.locator('input[name="pssmx_reg_first"]').fill('Test');
+    await page.locator('input[name="pssmx_reg_last"]').fill('Alumni');
+    await page.locator('input[name="pssmx_reg_email"]').fill('qa.validation@example.com');
+    await page.locator('input[name="pssmx_reg_phone"]').fill('+2348012345678');
     const selects = page.locator('select[required]');
     await selects.nth(0).selectOption('Niger');
     await page.locator('input[placeholder="e.g. Chanchaga"]').fill('Chanchaga');
@@ -259,7 +281,7 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 780 });
-    for (const route of ['/', '/gallery', '/login', '/register', '/forgot-password', '/reset-password']) {
+    for (const route of ['/', '/gallery', '/privacy', '/login', '/register', '/forgot-password', '/reset-password']) {
       await page.goto(route);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth

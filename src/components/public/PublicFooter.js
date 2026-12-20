@@ -84,7 +84,7 @@ export default function PublicFooter({ content }) {
             <ul className="space-y-3 text-sm text-slate-400">
               <li className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
-                <span>{contact.email || 'secretariat@pssmxexpols2014.org'}</span>
+                <span>{contact.email || 'secretariat@expols.com.ng'}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
@@ -105,36 +105,53 @@ export default function PublicFooter({ content }) {
               Already a verified member of the 2014 Set? Sign in to track monthly dues, view financial reports, and chat with classmates.
             </p>
             <div className="flex flex-wrap gap-2">
-              {contact.whatsapp_link && (
-                <a
-                  href={contact.whatsapp_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
-                >
-                  WhatsApp
-                </a>
-              )}
-              {contact.facebook_link && (
-                <a
-                  href={contact.facebook_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
-                >
-                  Facebook
-                </a>
-              )}
-              {contact.instagram_link && (
-                <a
-                  href={contact.instagram_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
-                >
-                  Instagram
-                </a>
-              )}
+              {(() => {
+                const safeHref = (raw) => {
+                  try {
+                    const u = new URL(String(raw || '').trim());
+                    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+                  } catch {
+                    return null;
+                  }
+                };
+                const waUrl = safeHref(contact.whatsapp_link);
+                const fbUrl = safeHref(contact.facebook_link);
+                const igUrl = safeHref(contact.instagram_link);
+                return (
+                  <>
+                    {waUrl && (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
+                      >
+                        WhatsApp
+                      </a>
+                    )}
+                    {fbUrl && (
+                      <a
+                        href={fbUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
+                      >
+                        Facebook
+                      </a>
+                    )}
+                    {igUrl && (
+                      <a
+                        href={igUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-md border border-navy-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-500 hover:text-white"
+                      >
+                        Instagram
+                      </a>
+                    )}
+                  </>
+                );
+              })()}
               <Link
                 href="/register"
                 className="rounded-md bg-gold-500 px-3.5 py-1.5 text-xs font-semibold text-navy-950 hover:bg-gold-400"
@@ -145,7 +162,7 @@ export default function PublicFooter({ content }) {
           </div>
         </div>
 
-        <div className="mt-12 border-t border-navy-800/80 pt-6 text-center text-xs text-slate-500">
+        <div className="mt-12 border-t border-navy-800/80 pt-6 text-center text-xs text-slate-400">
           {footer.copyright ||
             '© 2026 PSSMx Expols — Police Secondary School Minna, 2014 Set. All rights reserved.'}
         </div>

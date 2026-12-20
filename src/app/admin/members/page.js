@@ -165,10 +165,20 @@ export default function AdminMembersPage() {
   }, [canInvite, loadInvitations]);
 
   const activatePendingMember = async (memberId) => {
-    const supabase = createClient();
-    await supabase.from('profiles').update({ account_status: 'active' }).eq('id', memberId);
+    const res = await fetch('/api/admin/members/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile_id: memberId, action: 'activate' }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error || 'Could not activate member account.');
+      return;
+    }
+    setMembers((prev) =>
+      prev.map((m) => (m.id === memberId ? { ...m, account_status: 'active' } : m))
+    );
     toast.success('Member account activated.');
-    await load();
   };
 
   const updateRole = async (memberId, nextRole) => {
@@ -176,10 +186,18 @@ export default function AdminMembersPage() {
       toast.error('Only the Super Admin can change user roles.');
       return;
     }
-    const supabase = createClient();
-    await supabase.from('user_roles').upsert({ profile_id: memberId, role: nextRole }, { onConflict: 'profile_id' });
+    const res = await fetch('/api/admin/members/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile_id: memberId, action: 'update_role', role: nextRole }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error || 'Could not update member role.');
+      return;
+    }
+    setRolesMap((prev) => ({ ...prev, [memberId]: nextRole }));
     toast.success(`Member role updated to ${nextRole.replace('_', ' ')}.`);
-    await load();
   };
 
   const openContributionHistory = async (member) => {
@@ -574,7 +592,7 @@ export default function AdminMembersPage() {
           </p>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap shrink-0">
           {canInvite && (
             <button
               type="button"
@@ -657,7 +675,7 @@ export default function AdminMembersPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             {isSuperAdmin && selectedMemberIds.length > 0 && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs">
                 <span className="font-semibold text-rose-900">
@@ -682,6 +700,7 @@ export default function AdminMembersPage() {
                 </div>
               </div>
             )}
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 uppercase text-slate-500">
@@ -853,12 +872,13 @@ export default function AdminMembersPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}
 
       {tab === 'invitations' && canInvite && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           {!emailConfigured && (
             <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
               <strong className="font-bold">Direct Share Mode:</strong> Automated inbox email delivery requires{' '}
@@ -899,6 +919,7 @@ export default function AdminMembersPage() {
               No invitations sent yet. Click &ldquo;Invite Member&rdquo; to invite an alumnus.
             </p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 uppercase text-slate-500">
@@ -995,6 +1016,7 @@ export default function AdminMembersPage() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -1515,6 +1537,7 @@ export default function AdminMembersPage() {
             : `Delete ${deleteInviteTargets?.length || 0} Invitations`
         }
         variant="danger"
+        loading={actionBusy}
         onConfirm={handleDeleteInvitationsConfirm}
         onCancel={() => setDeleteInviteTargets(null)}
       />

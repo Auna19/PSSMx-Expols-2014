@@ -2,12 +2,30 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canPerform, getAuthenticatedActor } from '@/lib/auth-server';
+import { checkRateLimitAsync } from '@/lib/rate-limit';
 import { invitationEmail, invitationEmailText } from '@/lib/email-templates';
 import { sendTransactionalEmail } from '@/lib/mailer';
 
 function buildBaseUrl(request) {
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || request.headers.get('origin') || 'http://localhost:3000';
-  return origin.replace(/\/$/, '');
+  const configured = String(process.env.NEXT_PUBLIC_SITE_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://expols.com.ng';
+  }
+  const reqOrigin = request?.headers?.get?.('origin');
+  if (reqOrigin && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqOrigin)) {
+    return reqOrigin.replace(/\/$/, '');
+  }
+  return 'http://localhost:3000';
 }
 
 async function deliverInvitationEmail({
@@ -125,7 +143,7 @@ export async function GET(request) {
     return {
       ...rest,
       status,
-      invite_url: token ? `${baseUrl}/register?invite=${token}` : null,
+      invite_url: status === 'pending' && token ? `${baseUrl}/register?invite=${token}` : null,
     };
   });
 
@@ -239,8 +257,9 @@ export async function POST(request) {
       details: { email: cleanEmail, email_sent: emailResult.sent },
     });
 
+    const { token: _unusedPostToken, ...safeInvitation } = invitation;
     return NextResponse.json({
-      invitation,
+      invitation: safeInvitation,
       invite_url: inviteUrl,
       email_sent: emailResult.sent,
       email_via: emailResult.via || null,
@@ -308,8 +327,25 @@ export async function PATCH(request) {
     }
 
     // Resend
+    const rl = await checkRateLimitAsync(`admin-invite-resend:${actor.profile.id}`, {
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many resend attempts. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      );
+    }
+
     if (existing.status === 'accepted') {
       return NextResponse.json({ error: 'This invitation has already been accepted.' }, { status: 400 });
+    }
+    if (existing.status === 'revoked' && actor.role !== 'super_admin') {
+      return NextResponse.json(
+        { error: 'Only Super Admin can re-open a revoked invitation.' },
+        { status: 403 }
+      );
     }
 
     const newToken = crypto.randomBytes(24).toString('hex');
@@ -352,8 +388,9 @@ export async function PATCH(request) {
       details: { email: existing.email, email_sent: emailResult.sent },
     });
 
+    const { token: _unusedPatchToken, ...safeUpdated } = updated;
     return NextResponse.json({
-      invitation: updated,
+      invitation: safeUpdated,
       invite_url: inviteUrl,
       email_sent: emailResult.sent,
       email_via: emailResult.via || null,
@@ -381,20 +418,29 @@ export async function DELETE(request) {
     if (cleanIds.length === 0) {
       return NextResponse.json({ error: 'Select at least one invitation to delete.' }, { status: 400 });
     }
+    if (cleanIds.length > 50) {
+      return NextResponse.json({ error: 'You can delete at most 50 invitations at a time.' }, { status: 400 });
+    }
 
     const admin = createAdminClient();
     const { data: toDelete, error: fetchErr } = await admin
       .from('member_invitations')
-      .select('id, email')
+      .select('id, email, status')
       .in('id', cleanIds);
 
     if (fetchErr) {
-      return NextResponse.json({ error: fetchErr.message }, { status: 400 });
+      return NextResponse.json({ error: 'Could not load invitations.' }, { status: 400 });
     }
 
-    const foundIds = (toDelete || []).map((row) => row.id);
+    const eligibleRows = (toDelete || []).filter(
+      (row) => actor.role === 'super_admin' || row.status !== 'accepted'
+    );
+    const foundIds = eligibleRows.map((row) => row.id);
     if (foundIds.length === 0) {
-      return NextResponse.json({ error: 'No matching invitations found.' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'No eligible invitations found to delete (accepted invitations require Super Admin).' },
+        { status: 403 }
+      );
     }
 
     const { error: delErr } = await admin

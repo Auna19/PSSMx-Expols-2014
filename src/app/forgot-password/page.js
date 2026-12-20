@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import BackButton from '@/components/ui/BackButton';
@@ -9,10 +8,21 @@ import { useToast } from '@/components/ui/ToastProvider';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
+  const formRef = useRef(null);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    const clearFields = () => {
+      setEmail('');
+      formRef.current?.reset();
+    };
+    clearFields();
+    window.addEventListener('pageshow', clearFields);
+    return () => window.removeEventListener('pageshow', clearFields);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,18 +34,14 @@ export default function ForgotPasswordPage() {
 
     setLoading(true);
     const supabase = createClient();
-    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
+    await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
 
     setLoading(false);
-    if (resetErr) {
-      setError(resetErr.message);
-      toast.error(resetErr.message);
-    } else {
-      setSent(true);
-      toast.success('Password recovery link sent to your email.');
-    }
+    // Always display a uniform message to prevent account/email enumeration
+    setSent(true);
+    toast.success('If an account exists for that email, a password recovery link has been sent.');
   };
 
   return (
@@ -67,7 +73,7 @@ export default function ForgotPasswordPage() {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
+          <form ref={formRef} onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email</label>
               <div className="relative">
@@ -94,12 +100,6 @@ export default function ForgotPasswordPage() {
             </div>
           </form>
         )}
-
-        <div className="mt-6 text-center text-xs">
-          <Link href="/login" className="font-semibold text-navy-900 hover:underline">
-            Back to Login
-          </Link>
-        </div>
       </div>
     </div>
   );

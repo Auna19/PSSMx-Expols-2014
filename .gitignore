@@ -21,10 +21,7 @@ yarn-error.log*
 
 # env files
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
 
 # vercel
 .vercel
@@ -36,14 +33,12 @@ yarn-error.log*
 # android / bubblewrap
 *.keystore
 *.jks
+*.p12
+*.apk
+*.aab
+*.idsig
 android/app/build/
 android/build/
 android/.gradle/
 android/local.properties
-android/app-release-signed.apk
-android/app-release-bundle.aab
-android/app-release-unsigned-aligned.apk
-android/app-release-signed.apk.idsig
-android/pssmx-expols-release.apk
-android/pssmx-expols-release.aab
 android/keystore-credentials.txt

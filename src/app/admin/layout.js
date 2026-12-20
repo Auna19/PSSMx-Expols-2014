@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useProfile } from '@/components/providers/ProfileProvider';
 import DashboardShell from '@/components/layout/DashboardShell';
 
 function AdminGuard({ children }) {
   const { role, loading } = useProfile();
+  const pathname = usePathname() || '';
 
   if (loading) {
     return (
@@ -16,7 +18,15 @@ function AdminGuard({ children }) {
     );
   }
 
-  if (!['super_admin', 'admin', 'finance_officer'].includes(role)) {
+  const financeRestricted =
+    role === 'finance_officer' &&
+    (pathname.startsWith('/admin/members') ||
+      pathname.startsWith('/admin/gallery') ||
+      pathname.startsWith('/admin/content'));
+
+  const contentRestricted = pathname.startsWith('/admin/content') && role !== 'super_admin';
+
+  if (!['super_admin', 'admin', 'finance_officer'].includes(role) || financeRestricted || contentRestricted) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
         <ShieldAlert className="mx-auto h-10 w-10 text-rose-600" />
