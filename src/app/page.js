@@ -266,7 +266,7 @@ export default async function HomePage() {
               <span className="text-xs font-bold uppercase tracking-wider text-gold-600">
                 Get in Touch
               </span>
-              <h2 className="mt-1 text-3xl font-bold text-navy-900">Contact the Secretariat</h2>
+              <h2 className="mt-1 text-3xl font-bold text-navy-900">Contact the Set Reps</h2>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
                 Have questions about membership verification, historical contribution records, or
                 alumni events? Reach out to the 2014 Set Executive Committee.
@@ -287,7 +287,7 @@ export default async function HomePage() {
                     <Phone className="h-5 w-5" />
                   </div>
                   <div>
-                    <p className="text-xs text-slate-500">Phone / Secretariat</p>
+                    <p className="text-xs text-slate-500">Phone Numbers</p>
                     <p className="font-semibold">{contact.phone}</p>
                   </div>
                 </div>

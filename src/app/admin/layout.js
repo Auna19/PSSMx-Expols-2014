@@ -7,13 +7,13 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import DashboardShell from '@/components/layout/DashboardShell';
 
 function AdminGuard({ children }) {
-  const { role, loading } = useProfile();
+  const { user, role, loading, loggingOut } = useProfile();
   const pathname = usePathname() || '';
 
-  if (loading) {
+  if (loading || loggingOut || !user) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500">
-        Verifying administrator permissions...
+        {loggingOut ? 'Signing you out...' : 'Verifying administrator permissions...'}
       </div>
     );
   }

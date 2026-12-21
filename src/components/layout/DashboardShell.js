@@ -58,7 +58,7 @@ const ADMIN_NAV = [
 export default function DashboardShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, loading } = useProfile();
+  const { profile, role, loading, loggingOut, setLoggingOut } = useProfile();
   const toast = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -146,30 +146,46 @@ export default function DashboardShell({ children }) {
   };
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutConfirmOpen(false);
+    setNotifications([]);
+
+    const withTimeout = (promise, ms = 1500) =>
+      Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
+
     try {
-      // Revoke Web Push subscription BEFORE signing out so logged-out/shared devices stop receiving private DM previews
+      // Revoke Web Push subscription BEFORE signing out, bounded by a short timeout so logout never hangs
+      const tasks = [];
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        const sub = await reg?.pushManager?.getSubscription();
-        if (sub?.endpoint) {
-          await fetch('/api/push/subscribe', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ endpoint: sub.endpoint }),
-          }).catch(() => {});
-          await sub.unsubscribe().catch(() => {});
-        }
+        tasks.push(
+          (async () => {
+            const reg = await navigator.serviceWorker.getRegistration();
+            const sub = await reg?.pushManager?.getSubscription();
+            if (sub?.endpoint) {
+              await fetch('/api/push/subscribe', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ endpoint: sub.endpoint }),
+              }).catch(() => {});
+              await sub.unsubscribe().catch(() => {});
+            }
+          })().catch(() => {})
+        );
       }
+
+      if (tasks.length > 0) {
+        await withTimeout(Promise.all(tasks), 1200);
+      }
+
       if (isSupabaseConfigured()) {
         const supabase = createClient();
-        await supabase.auth.signOut();
+        await withTimeout(supabase.auth.signOut(), 2000);
       }
     } finally {
-      setNotifications([]);
-      setLogoutConfirmOpen(false);
       toast.info('You have been logged out.');
-      // Full navigation clears Next.js in-memory client Router/RSC cache
-      window.location.assign('/login');
+      // Replace history entry immediately & clear Next.js in-memory Router/RSC cache
+      window.location.replace('/login');
     }
   };
 
@@ -276,6 +292,16 @@ export default function DashboardShell({ children }) {
       </div>
     </div>
   );
+
+  if (loggingOut) {
+    return (
+      <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface px-4 text-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-4 border-navy-900/20 border-t-navy-900" />
+        <p className="mt-4 text-sm font-semibold text-navy-900">Signing you out...</p>
+        <p className="mt-1 text-xs text-slate-500">Redirecting safely to the login page.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-surface">
@@ -488,6 +514,7 @@ export default function DashboardShell({ children }) {
         title="Confirm Logout"
         message="Are you sure you want to log out of your PSSMx Expols session?"
         confirmLabel="Yes, Logout"
+        loading={loggingOut}
         onConfirm={handleLogout}
         onCancel={() => setLogoutConfirmOpen(false)}
       />

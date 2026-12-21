@@ -36,12 +36,20 @@ export async function middleware(request) {
     },
   });
 
+  const pathname = request.nextUrl.pathname;
+  const isProtected = pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
+  const isPrefetch =
+    request.headers.get('next-router-prefetch') === '1' ||
+    request.headers.get('purpose') === 'prefetch';
+
+  if (!isProtected && !isPrefetch) {
+    // Public auth pages don't need a Supabase round-trip on every load
+    return supabaseResponse;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
-  const isProtected = pathname.startsWith('/dashboard') || pathname.startsWith('/admin');
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();
@@ -50,11 +58,11 @@ export async function middleware(request) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Enforce active non-deleted profile and admin/finance role on protected routes at the edge
-  if (isProtected && user) {
+  // Enforce active non-deleted profile and admin/finance role on protected routes (single joined query; skip on prefetches)
+  if (isProtected && user && !isPrefetch) {
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, account_status, is_deleted')
+      .select('id, account_status, is_deleted, user_roles(role)')
       .eq('user_id', user.id)
       .maybeSingle();
 
@@ -66,12 +74,7 @@ export async function middleware(request) {
     }
 
     if (pathname.startsWith('/admin')) {
-      const { data: roleRow } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('profile_id', profile.id)
-        .maybeSingle();
-
+      const roleRow = Array.isArray(profile.user_roles) ? profile.user_roles[0] : profile.user_roles;
       const role = roleRow?.role || 'member';
       if (!['super_admin', 'admin', 'finance_officer'].includes(role)) {
         const dashUrl = request.nextUrl.clone();

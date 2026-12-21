@@ -79,7 +79,7 @@ export default function PublicFooter({ content }) {
 
           <div>
             <h4 className="mb-4 text-xs font-semibold uppercase tracking-wider text-gold-400">
-              Contact Secretariat
+              Contact Numbers
             </h4>
             <ul className="space-y-3 text-sm text-slate-400">
               <li className="flex items-start gap-2.5">

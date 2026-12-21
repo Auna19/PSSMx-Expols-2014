@@ -38,7 +38,9 @@ test.describe('PSSMx Expols Platform E2E Verification', () => {
     await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
 
     // Contact & Bank info
-    await expect(page.getByRole('heading', { name: 'Contact the Secretariat' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contact the Set Reps' })).toBeVisible();
+    await expect(page.getByText('Phone Numbers', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contact Numbers' })).toBeVisible();
     await expect(page.getByText('Official Association Account')).toBeVisible();
     await expect(page.getByText('Bank Name', { exact: true })).toBeVisible();
     await expect(page.getByText('Account Name', { exact: true })).toBeVisible();

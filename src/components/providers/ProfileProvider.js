@@ -9,6 +9,8 @@ const ProfileContext = createContext({
   role: 'member',
   permissions: {},
   loading: true,
+  loggingOut: false,
+  setLoggingOut: () => {},
   refreshProfile: async () => {},
 });
 
@@ -18,6 +20,7 @@ export function ProfileProvider({ children }) {
   const [role, setRole] = useState('member');
   const [permissions, setPermissions] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -36,18 +39,15 @@ export function ProfileProvider({ children }) {
       if (authUser) {
         const { data: prof } = await supabase
           .from('profiles')
-          .select('*')
+          .select('*, user_roles(role, permissions)')
           .eq('user_id', authUser.id)
           .maybeSingle();
 
         if (prof) {
-          setProfile(prof);
-          const { data: roleRow, error: roleErr } = await supabase
-            .from('user_roles')
-            .select('role, permissions')
-            .eq('profile_id', prof.id)
-            .maybeSingle();
-          if (!roleErr && roleRow?.role) {
+          const { user_roles: roleRows, ...cleanProf } = prof;
+          setProfile(cleanProf);
+          const roleRow = Array.isArray(roleRows) ? roleRows[0] : roleRows;
+          if (roleRow?.role) {
             setRole(roleRow.role);
             setPermissions(roleRow.permissions || {});
           }
@@ -89,7 +89,18 @@ export function ProfileProvider({ children }) {
   }, [load]);
 
   return (
-    <ProfileContext.Provider value={{ user, profile, role, permissions, loading, refreshProfile: load }}>
+    <ProfileContext.Provider
+      value={{
+        user,
+        profile,
+        role,
+        permissions,
+        loading,
+        loggingOut,
+        setLoggingOut,
+        refreshProfile: load,
+      }}
+    >
       {children}
     </ProfileContext.Provider>
   );
