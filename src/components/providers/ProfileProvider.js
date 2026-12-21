@@ -39,7 +39,7 @@ export function ProfileProvider({ children }) {
       if (authUser) {
         const { data: prof } = await supabase
           .from('profiles')
-          .select('*, user_roles(role, permissions)')
+          .select('*, user_roles!user_roles_profile_id_fkey(role, permissions)')
           .eq('user_id', authUser.id)
           .maybeSingle();
 

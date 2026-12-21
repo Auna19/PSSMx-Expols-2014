@@ -62,7 +62,7 @@ export async function middleware(request) {
   if (isProtected && user && !isPrefetch) {
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, account_status, is_deleted, user_roles(role)')
+      .select('id, account_status, is_deleted, user_roles!user_roles_profile_id_fkey(role)')
       .eq('user_id', user.id)
       .maybeSingle();
 
