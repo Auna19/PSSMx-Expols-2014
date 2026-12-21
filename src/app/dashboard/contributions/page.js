@@ -33,7 +33,8 @@ export default function MyContributionsPage() {
   const [selectedYear, setSelectedYear] = useState(2026);
   const [monthsRecords, setMonthsRecords] = useState([]);
   const [submissions, setSubmissions] = useState([]);
-  const [bankDetails, setBankDetails] = useState(DEFAULT_SITE_CONTENT.contact);
+  const [bankDetails, setBankDetails] = useState(null);
+  const [bankLoading, setBankLoading] = useState(true);
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -50,13 +51,50 @@ export default function MyContributionsPage() {
 
   const allSchedule = useMemo(() => generateContributionMonths(2028, 12), []);
 
+  useEffect(() => {
+    let active = true;
+    const loadBankDetails = async () => {
+      if (!isSupabaseConfigured()) {
+        if (active) {
+          setBankDetails(DEFAULT_SITE_CONTENT.contact);
+          setBankLoading(false);
+        }
+        return;
+      }
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from('site_settings')
+          .select('value')
+          .eq('key', 'contact')
+          .maybeSingle();
+        if (active) {
+          setBankDetails(
+            data?.value
+              ? { ...DEFAULT_SITE_CONTENT.contact, ...data.value }
+              : DEFAULT_SITE_CONTENT.contact
+          );
+        }
+      } catch {
+        if (active) setBankDetails(DEFAULT_SITE_CONTENT.contact);
+      } finally {
+        if (active) setBankLoading(false);
+      }
+    };
+    loadBankDetails();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadData = async () => {
+    if (profileLoading) return;
     if (!profile?.id || !isSupabaseConfigured()) {
       setLoading(false);
       return;
     }
     const supabase = createClient();
-    const [cmRes, subRes, settingsRes] = await Promise.all([
+    const [cmRes, subRes] = await Promise.all([
       supabase
         .from('contribution_months')
         .select('*')
@@ -68,11 +106,7 @@ export default function MyContributionsPage() {
         .select('*')
         .eq('member_id', profile.id)
         .order('created_at', { ascending: false }),
-      supabase.from('site_settings').select('value').eq('key', 'contact').maybeSingle(),
     ]);
-    if (settingsRes?.data?.value) {
-      setBankDetails((prev) => ({ ...prev, ...settingsRes.data.value }));
-    }
     setMonthsRecords(cmRes.data || []);
     setSubmissions(subRes.data || []);
     setLoading(false);
@@ -80,7 +114,7 @@ export default function MyContributionsPage() {
 
   useEffect(() => {
     loadData();
-  }, [profile?.id]);
+  }, [profile?.id, profileLoading]);
 
   const recordMap = useMemo(() => {
     const map = new Map();
@@ -217,18 +251,27 @@ export default function MyContributionsPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-gold-400">
               Official Association Account
             </p>
-            <p className="mt-1 text-sm font-bold text-white">
-              {bankDetails?.bank_name || 'Association Bank'} &bull;{' '}
-              <span className="font-mono text-gold-400">
-                {bankDetails?.account_number || 'Contact Secretariat'}
-              </span>
-            </p>
-            <p className="text-xs text-slate-300">
-              {bankDetails?.account_name || 'PSSMx Expols 2014 Alumni Association'}
-            </p>
+            {bankLoading ? (
+              <div className="mt-1.5 space-y-1.5" aria-busy="true" aria-label="Loading account details">
+                <div className="h-4 w-56 animate-pulse rounded bg-white/15" />
+                <div className="h-3 w-44 animate-pulse rounded bg-white/10" />
+              </div>
+            ) : (
+              <>
+                <p className="mt-1 text-sm font-bold text-white">
+                  {bankDetails?.bank_name || 'Association Bank'} &bull;{' '}
+                  <span className="font-mono text-gold-400">
+                    {bankDetails?.account_number || 'Contact Secretariat'}
+                  </span>
+                </p>
+                <p className="text-xs text-slate-300">
+                  {bankDetails?.account_name || 'PSSMx Expols 2014 Alumni Association'}
+                </p>
+              </>
+            )}
           </div>
         </div>
-        {bankDetails?.account_number && (
+        {!bankLoading && bankDetails?.account_number && (
           <button
             type="button"
             onClick={() => {
