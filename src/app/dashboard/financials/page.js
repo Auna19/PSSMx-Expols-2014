@@ -16,6 +16,7 @@ import {
   ArrowUpRight,
   Banknote,
   Landmark,
+  Loader2,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -41,6 +42,7 @@ const MONTH_OPTIONS = [
   { value: 12, label: 'December' },
 ];
 import StatusBadge from '@/components/ui/StatusBadge';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import {
   AddFinancialEntryModal,
   OpeningBalanceModal,
@@ -187,23 +189,38 @@ export default function MemberFinancialsPage() {
               <span>Add Financial Entry</span>
             </button>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Ledger-Verified</span>
-          </span>
+          {loading ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-900 shadow-2xs"
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-600" />
+              <span>Loading financial data...</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Ledger-Verified</span>
+            </span>
+          )}
         </div>
       </div>
 
       {/* 5 Required Financial Summary Figures */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-busy={loading}>
         <div className="motion-card rounded-2xl bg-navy-900 p-5 text-white shadow-sm hover:shadow-md sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-300">Current Available Balance</span>
             <Wallet className="h-5 w-5 text-gold-400" />
           </div>
-          <p className="mt-3 text-2xl font-extrabold">
-            {loading ? '—' : formatNaira(summary?.current_balance)}
-          </p>
+          {loading ? (
+            <div className="mt-3 h-8 w-32 animate-pulse rounded-lg bg-white/15" />
+          ) : (
+            <p className="mt-3 text-2xl font-extrabold">
+              {formatNaira(summary?.current_balance)}
+            </p>
+          )}
           <p className="mt-1.5 text-[11px] text-slate-300">
             Opening + Contributions + Other Income − Expenses
           </p>
@@ -214,12 +231,21 @@ export default function MemberFinancialsPage() {
             <span className="text-xs font-semibold text-slate-500">Opening Balance</span>
             <Landmark className="h-5 w-5 text-navy-900" />
           </div>
-          <p className="mt-3 text-xl font-extrabold text-navy-900">
-            {loading ? '—' : formatNaira(summary?.opening_balance)}
-          </p>
-          <p className="mt-1.5 text-[11px] text-slate-500">
-            {summary?.opening_date ? `Verified ${formatDate(summary.opening_date)}` : 'Not set yet'}
-          </p>
+          {loading ? (
+            <>
+              <div className="mt-3 h-7 w-28 rounded-lg motion-skeleton" />
+              <div className="mt-2 h-3 w-24 rounded motion-skeleton" />
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-xl font-extrabold text-navy-900">
+                {formatNaira(summary?.opening_balance)}
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                {summary?.opening_date ? `Verified ${formatDate(summary.opening_date)}` : 'Not set yet'}
+              </p>
+            </>
+          )}
         </div>
 
         <div className="motion-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-gold-400/60 hover:shadow-md">
@@ -227,9 +253,13 @@ export default function MemberFinancialsPage() {
             <span className="text-xs font-semibold text-slate-500">Approved Contributions</span>
             <ArrowDownLeft className="h-5 w-5 text-emerald-600" />
           </div>
-          <p className="mt-3 text-xl font-extrabold text-emerald-700">
-            {loading ? '—' : formatNaira(summary?.monthly_contribution_income)}
-          </p>
+          {loading ? (
+            <div className="mt-3 h-7 w-28 rounded-lg motion-skeleton" />
+          ) : (
+            <p className="mt-3 text-xl font-extrabold text-emerald-700">
+              {formatNaira(summary?.monthly_contribution_income)}
+            </p>
+          )}
           <p className="mt-1.5 text-[11px] text-slate-500">Verified member payments</p>
         </div>
 
@@ -238,9 +268,13 @@ export default function MemberFinancialsPage() {
             <span className="text-xs font-semibold text-slate-500">Other Income</span>
             <Sparkles className="h-5 w-5 text-gold-600" />
           </div>
-          <p className="mt-3 text-xl font-extrabold text-navy-900">
-            {loading ? '—' : formatNaira(summary?.other_income)}
-          </p>
+          {loading ? (
+            <div className="mt-3 h-7 w-28 rounded-lg motion-skeleton" />
+          ) : (
+            <p className="mt-3 text-xl font-extrabold text-navy-900">
+              {formatNaira(summary?.other_income)}
+            </p>
+          )}
           <p className="mt-1.5 text-[11px] text-slate-500">Donations &amp; special funds</p>
         </div>
 
@@ -249,9 +283,13 @@ export default function MemberFinancialsPage() {
             <span className="text-xs font-semibold text-slate-500">Total Expenses</span>
             <ArrowUpRight className="h-5 w-5 text-rose-600" />
           </div>
-          <p className="mt-3 text-xl font-extrabold text-rose-700">
-            {loading ? '—' : formatNaira(summary?.total_expenses)}
-          </p>
+          {loading ? (
+            <div className="mt-3 h-7 w-28 rounded-lg motion-skeleton" />
+          ) : (
+            <p className="mt-3 text-xl font-extrabold text-rose-700">
+              {formatNaira(summary?.total_expenses)}
+            </p>
+          )}
           <p className="mt-1.5 text-[11px] text-slate-500">Recorded association spending</p>
         </div>
       </div>
@@ -324,7 +362,12 @@ export default function MemberFinancialsPage() {
           <Banknote className="h-5 w-5 text-navy-900" />
           <h2 className="text-base font-bold text-navy-900">Income vs. Expenses by Period</h2>
         </div>
-        {chartData.length === 0 ? (
+        {loading ? (
+          <div className="flex h-56 flex-col items-center justify-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 text-xs text-slate-500">
+            <Loader2 className="h-6 w-6 animate-spin text-navy-900" />
+            <span>Loading financial chart...</span>
+          </div>
+        ) : chartData.length === 0 ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
             No financial transactions match the selected filters.
           </div>
@@ -358,7 +401,9 @@ export default function MemberFinancialsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-base font-bold text-navy-900">Approved Income Ledger</h3>
-          {incomeTx.length === 0 ? (
+          {loading ? (
+            <SkeletonRows rows={5} />
+          ) : incomeTx.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">No approved income entries match filters.</p>
           ) : (
             <div className="max-h-96 overflow-x-auto overflow-y-auto">
@@ -396,7 +441,9 @@ export default function MemberFinancialsPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 text-base font-bold text-navy-900">Association Expenses</h3>
-          {filteredExpenses.length === 0 ? (
+          {loading ? (
+            <SkeletonRows rows={5} />
+          ) : filteredExpenses.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">No expenses match filters.</p>
           ) : (
             <div className="max-h-96 overflow-x-auto overflow-y-auto">
